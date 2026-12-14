@@ -379,6 +379,13 @@ jobs:
         run: python3 -m unittest discover -s tests -p 'test_*.py' -v
       - name: Build and smoke-test both emulators in QEMU
         run: ./build.sh --build-dir build/ci-qemu --smoke
+      - name: Run that build again with run.sh, on a writable copy
+        run: |
+          ./run.sh --build-dir build/ci-qemu --headless --writable < /dev/null > build/ci-qemu/run.log 2>&1 &
+          for i in $(seq 180); do grep -aq "KoraCLI on" build/ci-qemu/run.log && break; sleep 1; done
+          kill $! || true
+          grep -a "KoraCLI on" build/ci-qemu/run.log && test -s build/ci-qemu/run/koraos.img ||
+            { tail -n 40 build/ci-qemu/run.log; exit 1; }
       - name: Build and inspect the Raspberry Pi SD image
         run: |
           ./build.sh --build-dir build/ci-sd --release --sd-image

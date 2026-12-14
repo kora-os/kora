@@ -18,6 +18,11 @@ system as a whole.
   (`build/stage/NAME`), merges the stages (a file two install is an error),
   writes `build/userfs/koraos.img` in natural order, adds the emulators and
   builds the kernels around it. `--userfs-only` stops at the image.
+  `--install-to DIR` updates a mounted SD card, `--sd-image` writes one.
+- `./run.sh` runs the last build in QEMU (`kernel/run-qemu.sh` with
+  `build/kernel` and, on virt, the volume as a read-only VirtIO disk;
+  `--writable` uses a copy, `build/run/koraos.img`); `./build.sh --run`
+  goes through it.
 - The QEMU smoke test (`tests/run-qemu-smoke.py`) and the write tests are
   here; they use the kernel's fixture tools (`kernel/tests/create-*.py`) and
   userland's fonts and files. Add a step for every user-visible change,
