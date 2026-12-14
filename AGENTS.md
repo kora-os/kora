@@ -31,6 +31,10 @@ system as a whole.
   when a feature's status changes and run `tests/check-features.py`
   (`uv run --with pyyaml tests/check-features.py`). `project_doc/roadmap.md`
   is the milestone list.
+- `docs/guide/` is the user guide (the site's /guide/); its pictures are
+  `scripts/screenshots.py`'s scenes, KoraOS in QEMU driven like the smoke
+  test. A change that alters what a page shows takes new pictures and
+  updates the page.
 - Pins move by PR: `Bump pins` (every six hours) or `scripts/bump.sh`.
 - Never attach `build/userfs/koraos.img` writable; writes are tested on
   scratch copies (`tests/run-qemu-write.py`, `tests/run-qemu-storage-write.py`).

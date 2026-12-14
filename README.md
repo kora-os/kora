@@ -45,6 +45,14 @@ Use `--sd-size` to choose another SD image size in MiB, or set `--build-dir` to 
 
 On macOS, install the tools with `brew install cmake llvm lld mtools ripgrep qemu` and have Python 3 and Git available. On Ubuntu, install `git python3 cmake make clang lld llvm mtools ripgrep qemu-system-arm`. QEMU is required for `--run` and `--smoke`.
 
+## Using KoraOS
+
+The [user guide](docs/guide/README.md) starts from the first screen: KoraCLI
+and its keys, the modes, files and volumes, and a program each in Python,
+Classic BASIC and BBC BASIC to type in. Its pictures come from
+`scripts/screenshots.py`, which boots the `virt` build in QEMU and types
+into KoraCLI as a person would (`--list` names its scenes).
+
 ## How the volume is assembled
 
 The kernel's probes (`kernel/cmake/probes`), `userland` and `koracli` are
