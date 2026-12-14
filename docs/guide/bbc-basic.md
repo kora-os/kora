@@ -82,5 +82,5 @@ has [the details](https://koraos.org/docs/koracli/#bbc-basic).
 
 ## Next
 
-Back to the [first steps](first-steps.md), or on to [KoraCLI's
-reference](https://koraos.org/docs/koracli/) for everything else.
+The [ZX Spectrum](zx-spectrum.md) and the [Commodore 64](commodore-64.md):
+the BASICs of two other machines of the time, running on KoraOS.

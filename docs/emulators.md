@@ -5,6 +5,10 @@ KoraOS ports existing emulators as userland programs. The first is `gozx`, a
 Commodore 64. Each opens its own screen. Kora builds them into its QEMU and
 Raspberry Pi images.
 
+The user guide shows how to use them: the [ZX Spectrum](guide/zx-spectrum.md)
+and the [Commodore 64](guide/commodore-64.md), their keyboards, ROMs and
+games.
+
 ## Build and run
 
 Clone kora with its submodules (the kernel, userland, KoraCLI and the

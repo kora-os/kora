@@ -104,5 +104,7 @@ any key brings KoraCLI back.
 - [Files and volumes](files.md): disks, paths and saving your work.
 - Three small programs to type in: [in Python](python.md), [in Classic
   BASIC](classic-basic.md) and [in BBC BASIC](bbc-basic.md).
+- Two machines from the 1980s, each on a screen of its own: the [ZX
+  Spectrum](zx-spectrum.md) and the [Commodore 64](commodore-64.md).
 - [KoraCLI's reference](https://koraos.org/docs/koracli/) has everything,
   mode by mode.
