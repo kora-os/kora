@@ -119,20 +119,21 @@ Under QEMU, the C64 can run slower than a real one, as here.
 
 ## Games
 
-`go64` loads a program at start-up, from a `.prg` file or from a `.d64`
-disk image. A name without a path is looked for in the current directory,
-then in `emulators:c64/images/`. The program goes into memory once BASIC is
-ready, and a BASIC program runs by itself.
+`go64` starts with a game from a `.prg` file, a `.d64` disk image or a
+`.crt` cartridge. A name without a path is looked for in the current
+directory, then in `emulators:c64/images/`.
 
 > **Only use games you own.** KoraOS comes with no games. To play one, you
 > need a copy you are entitled to: the original disk or a digital copy you
 > bought, or one its rights holder gives away. Copy its image to your disk
 > yourself (see below).
 
-From a disk, `go64` loads the first program on it. The disk drive itself is
-not emulated yet, so this works for games that are one program, and not for
-those that load more from the disk as they go. Cartridges (`.crt`) and
-tapes are not emulated yet either.
+### Disks
+
+From a `.prg` file or a disk, the program goes into memory once BASIC is
+ready, and a BASIC program runs by itself. From a disk, that is the first
+program on it, and the disk stays in drive 8 afterwards: when the game loads
+its next part, it comes from the disk.
 
 Bubble Bobble, for example, is one program on its disk:
 
@@ -150,6 +151,49 @@ moment, chooses one player. Then it is the keypad's turn:
 Games work best on Commodore's ROMs, which they were written for. Some run
 on the Open ROMs as well.
 
+With the disk in the drive, BASIC can read it as on a real C64. Press Tab
+(RUN/STOP) to stop the program if it lets you, then list the disk and load
+another program from it:
+
+```basic
+LOAD"$",8
+LIST
+LOAD"GAME",8,1
+```
+
+`LOAD"$",8` loads the disk's directory as if it were a program, and `LIST`
+shows it: the disk's name, then each file with its size in blocks.
+`LOAD"*",8,1` loads the first program, and in a name `?` stands for any
+character and `*` for the rest of it.
+
+The drive is a shortcut, not a 1541: it answers the C64's own `LOAD`.
+Many games of the 1980s brought a fast loader of their own, which talks to
+the drive directly; those still stop when they load. Nothing can be saved to
+the disk yet, and tapes are not emulated.
+
+### Cartridges
+
+A cartridge is plugged in before the C64 starts, as on a real one, so the
+game starts at once, without BASIC:
+
+```text
+!go64 galaxian.crt
+```
+
+![A game of Galaxian, from its cartridge](images/c64-galaxian.png)
+
+Fire (0 on the keypad) starts Galaxian. Large cartridges hold more than the
+C64 can see at once and switch between banks of their memory as the game
+goes. `go64` switches them the ways Ocean's cartridges, Magic Desk's and
+EasyFlash do, and runs the plain 8K and 16K ones. Wonder Boy's cartridge
+switches its banks as Ocean's do; here it runs on the Open ROMs (F1 starts
+it):
+
+![A game of Wonder Boy](images/c64-wonder-boy.png)
+
+A cartridge of another kind, such as Action Replay and the other freezers,
+says so and does not start: `go64` names its type.
+
 ## Copy files to KoraOS
 
 KoraOS reads the files from its own disk:
@@ -157,7 +201,7 @@ KoraOS reads the files from its own disk:
 ```text
 emulators:c64/
 ├── go64
-├── images/    programs: .prg, .d64
+├── images/    programs, disks and cartridges: .prg, .d64, .crt
 └── roms/
     ├── open/          the Open ROMs
     └── commodore/     Commodore's ROMs, if you have them

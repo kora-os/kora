@@ -22,7 +22,7 @@ where they are, laid out as
 
     DIR/zx/games/manic_miner.z80, jetpac.z80
     DIR/c64/C64 BASIC ROM/basic.rom, kernal.rom, chargen.rom
-    DIR/c64/games/bubble_bobble.d64
+    DIR/c64/games/bubble_bobble.d64, galaxian.crt, wonder_boy.crt
 
 Without it, those scenes are skipped. Never copy these files into a
 repository: the pictures are all that goes in.
@@ -724,9 +724,63 @@ def c64_game(s):
     machine_movie(s, "c64-bubble-play", C64_SIZE, 7, fps=8, during=play)
 
 
+def colour_count(shot, rgb):
+    """How many pixels of SHOT have the colour RGB (hex)."""
+    wanted = bytes.fromhex(rgb)
+    pixels = shot[2]
+    return sum(pixels[i:i + 3] == wanted for i in range(0, len(pixels), 3))
+
+
+@media(("c64/games/galaxian.crt", "emulators/c64/images/galaxian.crt"),
+       ("c64/games/wonder_boy.crt", "emulators/c64/images/wonder_boy.crt"))
+def c64_cartridges(s):
+    """Cartridges of your own, on the open ROMs: a game of Galaxian, then
+    one of Wonder Boy (an Ocean cartridge, bank-switched)."""
+    launch(s, "!go64 galaxian.crt", "Commodore 64")
+    keys = s.keys()
+    deadline = time.monotonic() + 90
+
+    def playing(shot):
+        """The aliens (blue), without the title's red copyright lines."""
+        return colour_count(shot, "2e2c9b") > 500 and colour_count(shot, "813338") < 1000
+
+    # The title waits for fire.
+    while not playing(machine_pixels(s.grab(), C64_SIZE)):
+        if time.monotonic() > deadline:
+            raise smoke.Failure("no game of Galaxian")
+        time.sleep(2)
+        keys.press("kp_0", hold=0.3)
+    time.sleep(1)
+    shots = {4: "kp_4", 10: "kp_0", 16: "kp_6", 24: "kp_0", 32: "kp_6", 38: "kp_0"}
+
+    def shoot(n):
+        if n in shots:
+            keys.press(shots[n], hold=0.4 if shots[n] != "kp_0" else 0.15, gap=0)
+    machine_movie(s, "c64-galaxian", C64_SIZE, 6, fps=8, during=shoot)
+    keys.press("esc")
+    time.sleep(2)
+    launch(s, "!go64 wonder_boy.crt", "Commodore 64")
+    keys = s.keys()
+    deadline = time.monotonic() + 120
+    # The title waits for F1 (one player); the forest is green.
+    while colour_count(machine_pixels(s.grab(), C64_SIZE), "56ac4d") < 8000:
+        if time.monotonic() > deadline:
+            raise smoke.Failure("no game of Wonder Boy")
+        time.sleep(3)
+        keys.press("f1", hold=0.3)
+    time.sleep(2)
+    moves = {4: "kp_6", 30: "kp_0", 34: "kp_6"}
+
+    def play(n):
+        if n in moves:
+            keys.press(moves[n], hold=1.5 if moves[n] == "kp_6" else 0.3, gap=0)
+    machine_movie(s, "c64-wonder-boy", C64_SIZE, 6, fps=8, during=play)
+
+
 SCENES = {f.__name__.replace("_", "-"): f for f in
           (koracli, help_panel, modes, os_mode, files, jobdemo, termdemo, python, classic, bbc,
-           zx_boot, zx_program, zx_games, c64_boot, c64_program, c64_rom, c64_game)}
+           zx_boot, zx_program, zx_games, c64_boot, c64_program, c64_rom, c64_game,
+           c64_cartridges)}
 
 
 def main():
