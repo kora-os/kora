@@ -303,13 +303,9 @@ def main():
         if args.action == "clean":
             print(f"Cleaned distribution outputs in {out}")
             return
-        userfs = build(args, out, paths, cmake_components, programs, install_to, image_out)
+        build(args, out, paths, cmake_components, programs, install_to, image_out)
     if args.run:
-        env = dict(os.environ, KORA_QEMU_FB="1")
-        if args.run_target == "qemu_virt":
-            env.update(KORA_QEMU_DISK=str(userfs), KORA_QEMU_DISK_READONLY="on")
-        run(paths["kernel"] / "run-qemu.sh", "--target", args.run_target, "--" + args.config,
-            "--build-dir", out / "kernel", env=env)
+        run(ROOT / "run.sh", "--target", args.run_target, "--" + args.config, "--build-dir", out)
 
 
 if __name__ == "__main__":

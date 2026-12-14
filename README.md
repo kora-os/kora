@@ -28,13 +28,18 @@ cd kora
 | Command | Result |
 | --- | --- |
 | `./build.sh --run` | Build and open a QEMU `virt` window. At the KoraCLI prompt, type `!gozx` or `!go64`. |
+| `./run.sh` | Open the last build again, without building (a target never built is built first). |
+| `./run.sh --build` | Build, then run: the same as `./build.sh --run`. |
+| `./run.sh --writable` | Run on a writable copy of the volume, `build/run/koraos.img`, kept between runs until the volume is rebuilt (`--fresh` starts it again). Sync (`os.sync()`) before quitting QEMU. |
+| `./run.sh --target qemu_raspi3b` | Run the Pi 3 in QEMU (`qemu_raspi4b`, the Pi 4), with the volume as its ramdisk. |
+| `./run.sh --headless` | The serial line only, no window: the kernel's debug console, with a copy of what the screens show. |
 | `./build.sh --smoke` | Build and run both emulator smoke tests in headless QEMU. |
 | `./build.sh --release --sd-image` | Build both Pi versions and write the 128 MiB image at `build/koraos-boot.img`. |
 | `./build.sh --release --install-to /Volumes/BOOT` | Build both Pi versions and copy the boot files to an existing SD mount. |
 | `./build.sh --target hw_raspi4b --release --sd-image pi4.img` | Make an SD image for the Pi 4. |
 | `./build.sh --userfs-only` | Assemble `build/userfs/koraos.img` only, for kernel builds of your own. |
 
-A bare `./build.sh` builds QEMU `virt` and leaves the outputs in `build/`. Select multiple targets with repeated `--target` flags or use `--target all` for all five kernel targets. For example, `./build.sh --target qemu_raspi3b --run` builds and launches the Pi 3 QEMU variant with the system embedded in its ramdisk. Prefer `virt` for interactive keyboard testing. For a full option list, run `./build.sh --help`.
+A bare `./build.sh` builds QEMU `virt` and leaves the outputs in `build/`. Select multiple targets with repeated `--target` flags or use `--target all` for all five kernel targets. For example, `./build.sh --target qemu_raspi3b --run` builds and launches the Pi 3 QEMU variant with the system embedded in its ramdisk. Prefer `virt` for interactive keyboard testing. For a full option list, run `./build.sh --help` and `./run.sh --help`; `run.sh` passes `--smp`, `--accel hvf` and QEMU's own arguments (after `--`) to `kernel/run-qemu.sh`.
 
 Use `--sd-size` to choose another SD image size in MiB, or set `--build-dir` to keep independent build trees. `./build.sh clean` removes generated outputs from the selected build directory. `--clean` clears the same outputs before rebuilding. Custom SD images outside the generated directories are kept.
 
