@@ -426,8 +426,10 @@ categories:
         completed: 2026-12-09
       - id: emulator-c64
         name: Commodore 64 (go64)
-        status: wish
-        description: Proposed userland Commodore 64 port with VICE x64sc as the candidate core.
+        status: completed
+        description: The chips C64 core on the Open ROMs or your own runs PRG files, D64 disks with LOAD from drive 8, and CRT cartridges (normal, Ocean, Magic Desk, EasyFlash).
+        platforms: [rpi3, rpi4, qemu-virt]
+        completed: 2026-12-15
       - id: emulator-msx
         name: MSX (gomsx)
         status: wish
