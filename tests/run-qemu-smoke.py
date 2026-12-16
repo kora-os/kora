@@ -43,6 +43,11 @@ class Failure(Exception):
     pass
 
 
+def ram_mib(text):
+    """QEMU's -m, "256M" or "2G", in MB."""
+    return int(text[:-1]) * {"M": 1, "G": 1024}[text[-1].upper()]
+
+
 class Qemu:
     def __init__(self, qemu, kernel, outdir, machine="raspi3b", ram="256M", extra=(), el2=False,
                  smp=1, gic=2, accel="tcg"):
@@ -1330,6 +1335,21 @@ def run(q, graphics=True, keyboard=None, repeat=0, multi_volume=False, write_tes
         yield ("stress: %d rounds of threads, process lifetime, kill, message ports, signals, "
                "screen manager claims and both demos"
                % stress), stress_rounds
+
+    def large_run():
+        # Half the free memory, up to 256 MB, as one run of pages: cleared, and
+        # every page its own.
+        q.debug("heap")
+        m = q.expect(rb"^pages: (\d+) of \d+ free, longest run \d+")
+        want = min(int(m.group(1)) // 512, 256)
+        q.send("allocprobe\r")
+        m = q.expect(rb"allocprobe: (\d+) MB in one run", timeout=120)
+        if int(m.group(1)) < want - 4:
+            raise Failure("allocprobe had %d MB in one run, want about %d" % (int(m.group(1)), want))
+        q.expect(rb"allocprobe: heap checked", timeout=60)
+        q.expect(rb"exited with 0")
+        q.expect(PROMPT)
+    yield "a program's largest run of pages: half the free memory, up to 256 MB", large_run
 
     if repeat:
         def allocation_lifetime():
@@ -3208,6 +3228,14 @@ def main():
             if build == "unknown" and os.path.exists(os.path.join(KERNEL, ".git")):
                 raise Failure("boot line has no build identifier in a git checkout")
             print("ok   - boot line names the build (%s)" % build)
+            # The page pool is the board's RAM past the kernel (and, on a Pi,
+            # below the GPU's 64 MB), not a fixed part of it.
+            m = q.expect(rb"^\[memory\] (\d+) MB for programs", timeout=30)
+            pool = int(m.group(1))
+            ram = {"raspi3b": 1024 - 64, "raspi4b": 2048 - 64}.get(args.machine) or ram_mib(args.ram)
+            if not ram - 40 <= pool < ram:
+                raise Failure("the page pool is %d MB of %d MB" % (pool, ram))
+            print("ok   - %d of %d MB of RAM in the page pool" % (pool, ram))
             # The kernel heap checks itself before any later bring-up step
             # uses it; it is also the first sign the kernel booted at all.
             q.expect(rb"^\[heap\] self-test ok, \d+ of \d+ pages free", timeout=90)

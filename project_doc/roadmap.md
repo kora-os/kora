@@ -85,9 +85,9 @@ freeable kernel objects.
    64 KB pools, with blocks over 256 KB on their own page runs and one empty
    pool cached. Host tests cover the allocator and the run records; the
    repeated `allocprobe` smoke profile checks that the kernel gets every page
-   back. Note that user memory still comes from the frame allocator's fixed
+   back. Note that user memory still came from the frame allocator's fixed
    pool (16 MB then, 128 MB since KoraCLI step 5a, for display-sized
-   screens).
+   screens) until step 13.1.
 
 ## Milestone 7 – Scheduler, SMP and threads
 
@@ -357,15 +357,16 @@ for the console work.
 
 Three limits that everything after this would run into.
 
-1. **All the memory**: the frame pool is a fixed 128 MB past the kernel, so a
-   1 GB Pi 3 leaves about 820 MB unused. Its size becomes what the board has,
-   found at boot rather than chosen at build time. `ramdisk_pi_ranges` already
-   works out the free ranges on a Pi (up to the GPU's share, then from 1 GB up
-   to the peripherals on a larger Pi 4) and virt has the device tree; the pool
-   takes them, minus the ramdisk. Some devices only reach low memory (the
-   firmware's mailbox and the older DMA engines: the first 1 GB), so DMA
-   buffers ask for it explicitly, as Amiga programs asked for chip memory. The
-   bitmap and its first-fit search have to hold up at 4 GB.
+1. **All the memory** (in progress): the frame pool was a fixed 128 MB past the
+   kernel, so a 1 GB Pi 3 left about 820 MB unused. It is now the RAM the board
+   has, found at boot: on a Pi from the firmware (up to the GPU's share, then
+   from 1 GB up to the peripherals on a larger Pi 4), on virt from the device
+   tree. The first gigabyte is low memory, which every device reaches: the
+   kernel, Circle and DMA buffers stay there, as an Amiga's did in chip
+   memory, and programs get the RAM above it first. The ramdisk is taken from
+   the pool. The MMU maps 4 GB, so an 8 GB Pi 4 uses just under half its RAM;
+   more needs larger page tables and the system calls' pointer checks, when
+   something asks for it.
 2. **A tear-free display**: one framebuffer is written while it is shown. Two
    buffers and a flip at the vertical blank, with a signal the programs can
    wait for, so a game draws one frame per refresh. On virt, which has no
