@@ -40,6 +40,11 @@ gap, and nothing below tries to change it (see `docs/how-userland-works.md`).
 | 10 | Storage drivers (SD, USB mass storage) | SD: none; USB: 6.1, 7.5 |
 | 11 | Hotplug (USB, HDMI) | 7, 10 |
 | 12 | libc port | 6, 7, 8, 9 |
+| 13 | Foundations for graphics and larger programs | 6, 9, 10 |
+| 14 | Graphics library | 13.2 |
+| 15 | C compiler | 12, 13.3 |
+| 16 | GPU rendering | 14 |
+| 17 | CPython (to be re-evaluated) | 12, 13.1; pygame: 14 |
 
 The libc port only depends on milestones 6 to 9, so it can move ahead of 10 and
 11 if a real libc becomes the priority. Filesystem milestones 8 and 9 do not
@@ -47,6 +52,11 @@ depend on the scheduler: filesystem calls remain serial under the big kernel
 lock. SD backends can register through 8.1 when available; SD write enablement
 remains separate. USB mass storage needs the core-0 I/O worker after 7.5.
 Track B delivery and verification are recorded in `filesystem-plan.md`.
+
+Milestones 13 to 17 (agreed 2026-12-16) are taken in order. Their steps below
+are outlines: each milestone gets its detailed plan when it starts. Milestone
+11 is still open and, like the hardware fixes listed under milestone 13, can be
+taken between them. The GUI and networking come after; see "Later" below.
 
 ## Milestone 6 – Kernel heap and user memory
 
@@ -342,6 +352,166 @@ from musl's libm, the `scanf` family and `<time.h>`), again without touching
 the kernel. A break a program can catch and a wall clock for `time()` are
 the two parts that need it; they are described in `libc-plan.md` and wait
 for the console work.
+
+## Milestone 13 – Foundations for graphics and larger programs
+
+Three limits that everything after this would run into.
+
+1. **All the memory**: the frame pool is a fixed 128 MB past the kernel, so a
+   1 GB Pi 3 leaves about 820 MB unused. Its size becomes what the board has,
+   found at boot rather than chosen at build time. `ramdisk_pi_ranges` already
+   works out the free ranges on a Pi (up to the GPU's share, then from 1 GB up
+   to the peripherals on a larger Pi 4) and virt has the device tree; the pool
+   takes them, minus the ramdisk. Some devices only reach low memory (the
+   firmware's mailbox and the older DMA engines: the first 1 GB), so DMA
+   buffers ask for it explicitly, as Amiga programs asked for chip memory. The
+   bitmap and its first-fit search have to hold up at 4 GB.
+2. **A tear-free display**: one framebuffer is written while it is shown. Two
+   buffers and a flip at the vertical blank, with a signal the programs can
+   wait for, so a game draws one frame per refresh. On virt, which has no
+   vertical blank, a timer paces it.
+3. **Writable cards**: SD cards and USB drives are read-only unless the kernel
+   is built with `--storage-writable`. What is left to prove on real cards
+   before writes are the default, so that programs, pictures and compiler
+   output can be saved on a Pi.
+
+Hardware fixes that fit between steps, from the kernel's issues: key repeat
+(#37), keyboards behind a hub on the Pi 3 (#36), USB drive speed on the Pi 3
+(#69), multi-sector FAT32 transfers (#68) and the Pi 4's SD clock (#73).
+
+## Milestone 14 – Graphics library
+
+A native C library for games and graphics, used by C programs, KoraCLI's
+canvas, both BASICs and the emulators. It renders on the CPU first; the GPU
+(milestone 16) comes in behind the same API.
+
+**Design decisions**
+
+- **The CPU renderer is the reference.** It runs everywhere, QEMU and CI
+  included, and its pictures are what the GPU's are compared with. It stays
+  when the GPU arrives.
+- **Indexed colour is a screen type**, not only a canvas's: the program gives
+  its screen 8-bit indexes and a palette, and changing a colour changes what
+  is already on the screen without drawing it again. It grows out of
+  `libscreen`'s `palette.c` and `screen_open_size`.
+- **Pixels are stored whole (chunky), not in bitplanes.** Bitplanes are a
+  picture format to convert from and a set of effects (plane masks, dual
+  playfields as layers): no GPU draws into planes.
+- **The triangle API is designed now**, against what both GPUs can do, so
+  milestone 16 changes no program.
+
+**PRs (outline)**
+
+1. **Indexed screens and modes**: indexed screens in `libscreen` and the screen
+   manager, and a table of modes after the home computers' and PCs' (CGA, EGA,
+   VGA, Amiga, the 8-bit machines): a size, a number of colours, a palette and
+   a pixel shape, for example 320x200 in 256 colours or 160x200 in 8.
+2. **Drawing**: surfaces, clipping, blits with transparency and scaling, lines
+   and filled shapes, text in the console library's fonts, image loading.
+3. **Sprites and layers**: sprites with collisions, tile maps, scrolling,
+   several layers with their priorities, bitplane conversion and effects.
+4. **3D on the CPU**: transforms, textured triangles and a depth buffer.
+5. **Its users**: KoraCLI's canvas on the library, a Python module for sprites
+   and layers, the BASICs' words where their dialects have them, and a demo
+   game in C.
+
+## Milestone 15 – C compiler
+
+Compile and run C programs on KoraOS itself. Building KoraOS on KoraOS is not a
+goal.
+
+TinyCC is the candidate: small, written in C, with an AArch64 code generator
+and (on its development branch) an assembler, under the LGPL. It hardly
+optimises, so heavy pixel loops belong in the graphics library, which is
+compiled on the host.
+
+**PRs (outline)**
+
+1. **The port**: TinyCC vendored and built with the SDK, producing a program
+   that runs. The ELF loader applies only `R_AARCH64_RELATIVE` relocations: it
+   learns the others TinyCC emits, or TinyCC is taught not to emit them.
+2. **The SDK on the card**: the libc, libk, `libconsole`, `libscreen` and
+   graphics library with their headers, and a `cc` command. Programs it builds
+   declare a large stack by default: the 4 KB one has nothing below it to stop
+   an overflow, and the SDK's limit on frame sizes is a check of the host's
+   compiler.
+3. **In KoraCLI**: compile and run from the prompt and the editor, errors that
+   lead to their line, a chapter in the user guide with examples.
+
+## Milestone 16 – GPU rendering
+
+The graphics library on the Pi's 3D hardware: shaded and textured triangles,
+and sprites and layers drawn as triangles.
+
+The two boards have different GPUs, hence two drivers:
+
+| | Pi 4 (VideoCore VI) | Pi 3 (VideoCore IV) |
+|---|---|---|
+| Documentation | None public | Broadcom's 3D architecture guide, which is known to have mistakes |
+| Mesa driver (MIT) | `v3d` | `vc4` |
+| Linux kernel driver | GPL-2.0-or-later: usable | Mixed: MIT files are usable, GPL-2.0-only ones (`vc4_regs.h`, `vc4_v3d.c`) are not |
+
+**Design decisions**
+
+- **The Pi 4 first**, with the Pi 3 on the CPU renderer until its own driver
+  is done. Its kernel driver is code KoraOS can use.
+- **Mesa is the reference for both.** On the Pi 3 every register, packet and
+  instruction encoding taken from Broadcom's guide is checked against Mesa's
+  `vc4` before it is relied on.
+- **Our own API, no Vulkan or OpenGL.** A Pi 3 cannot do Vulkan, and either
+  one in practice means porting Mesa (C++, POSIX threads, a shader compiler).
+  Shaders are compiled on the host at first, a fixed set shipped with the
+  library. OpenGL ES is looked at again if milestone 17 brings the POSIX layer
+  that Mesa needs too.
+- **Licences are checked file by file** and recorded in `PROVENANCE.md` and
+  `CREDITS.md`.
+
+**PRs (outline)**
+
+1. **Pi 4 bring-up**: power and clocks, the GPU's MMU over the flat memory
+   map, a job submitted and its interrupt, a cleared picture read back.
+2. **Pi 4 triangles**: binning and rendering, the first shaders, textures, a
+   depth buffer.
+3. **The library on it**: the GPU renderer behind milestone 14's API, chosen
+   at run time, the CPU's where there is none.
+4. **Pi 3**: the same three steps on VideoCore IV.
+5. **Display planes** (an experiment): the display hardware scales and blends
+   layers itself, close to hardware sprites. It lists a palette format, which
+   Linux does not use, so it has to be tried.
+
+**Testing**: QEMU is not expected to run either GPU, so every step needs a real
+Pi and waits for a hardware test before it is merged. A self-test draws known
+scenes, reads them back and compares them with the CPU renderer's.
+
+## Milestone 17 – CPython (to be re-evaluated)
+
+A port of the main Python, for its whole language and library and for modules
+such as rich and pygame. It is the largest port here and may turn out not to be
+needed: **whether to do it is decided when milestone 16 is done.**
+
+If it goes ahead, it starts as a `python` program beside MicroPython, which
+stays KoraCLI's. Both are then measured (start-up time, memory, speed of the
+BASICs) before deciding whether CPython replaces MicroPython, the long-term
+aim.
+
+- **What it needs**: threads, wide characters, locales, a wall clock, `fstat`
+  and exact error codes, none of which the libc has (`libc-plan.md` leaves
+  CPython out of its scope; that changes with the decision).
+- **What carries over**: most of KoraCLI's Python. Its C modules (`_kora`,
+  `_canvas`) are written against MicroPython's API and are redone.
+- **Modules**: rich is Python only. pygame needs SDL2 on the graphics library,
+  which C games could use too, and its C extensions linked into the program:
+  KoraOS has no dynamic loading.
+
+## Later
+
+- **A GUI**: a screen's program should be able to run in a window instead. The
+  open question is the design of the user experience (Intuition, GEM, RISC OS,
+  OS/2, the Windows versions), more than the technique. It builds on milestone
+  14.
+- **Networking**: left out on purpose for now. The drivers are within reach
+  (Circle has them), but an open machine without memory protection on a network
+  is a security question to answer first.
 
 ## Console and screen (proposal, no milestone number yet)
 

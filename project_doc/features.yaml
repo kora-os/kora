@@ -94,6 +94,11 @@ categories:
         description: Freeable bitmap allocator for physical pages.
         completed: 2026-07-23
         prs: [1]
+      - id: all-memory
+        name: All the board's memory
+        status: planned
+        description: Programs can use all the RAM the board has, found at boot, instead of a fixed 128 MB.
+        milestone: 13
       - id: kernel-heap
         name: Kernel heap
         status: completed
@@ -213,6 +218,16 @@ categories:
         description: A program's stdin and stdout are handles to a console instead of fixed file descriptors.
         completed: 2026-11-23
         prs: [102, 108]
+      - id: c-compiler
+        name: C compiler
+        status: planned
+        description: Compile and run C programs on KoraOS itself.
+        milestone: 15
+      - id: cpython
+        name: CPython
+        status: wish
+        description: The main Python beside MicroPython, for modules such as rich and pygame; to be re-evaluated after the GPU work.
+        milestone: 17
 
   - id: shell
     name: Shell
@@ -516,6 +531,12 @@ categories:
         milestone: 10
         completed: 2026-10-27
         prs: [67]
+      - id: storage-writes
+        name: Writes to SD cards and USB drives
+        status: planned
+        description: SD cards and USB drives writable by default on a Pi; today it takes a kernel built for it.
+        platforms: [rpi3, rpi4]
+        milestone: 13
 
   - id: display
     name: Display and graphics
@@ -586,11 +607,27 @@ categories:
         description: Connect or disconnect a display while running.
         platforms: [rpi3, rpi4]
         milestone: 11
+      - id: tear-free-display
+        name: Tear-free display
+        status: planned
+        description: Two buffers flipped at the vertical blank, and a signal for programs to draw a frame per refresh.
+        milestone: 13
+      - id: graphics-library
+        name: Graphics library
+        status: planned
+        description: Drawing, sprites, tile maps, layers and 3D for games, from C, Python and the BASICs, on the CPU or the GPU.
+        milestone: 14
+      - id: graphics-modes
+        name: Home computer graphics modes
+        status: planned
+        description: Screens with the sizes and colours of CGA, EGA, VGA, the Amiga and 8-bit machines; changing a palette colour changes what is already on the screen.
+        milestone: 14
       - id: gpu
         name: GPU acceleration
-        status: wish
-        description: Use the VideoCore GPU for accelerated graphics.
+        status: planned
+        description: The graphics library on the VideoCore GPU, the Pi 4's first and then the Pi 3's.
         platforms: [rpi3, rpi4]
+        milestone: 16
       - id: console-library
         name: Console library
         status: in_progress
