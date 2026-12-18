@@ -1304,7 +1304,7 @@ def run(q, graphics=True, keyboard=None, repeat=0, multi_volume=False, write_tes
             raise Failure("the console's buffer is not shown again (%d blue pixels)" % blue)
         # A second of its moving bars (for a person to watch for tearing).
         q.send("frameprobe bars 1\r")
-        m = q.expect(rb"^frameprobe: (?:bars: (\d+) pictures in \d+ frames|FAIL ([^\r\n]*))\r?\n",
+        m = q.expect(rb"^frameprobe: (?:bars: (\d+) pictures in \d+ frames, [^\r\n]*|FAIL ([^\r\n]*))\r?\n",
                      timeout=60)
         if m.group(2) is not None:
             raise Failure("frameprobe bars: %s" % m.group(2).decode(errors="replace"))
