@@ -193,8 +193,11 @@ console copies a typed line until Ctrl+D, and `cat < file` copies the file.
 Then `screens` is killed from the shell while gfxdemo runs, as a crash
 would end it: the old shell and gfxdemo end with it, and init starts a new
 shell. The last step types `exit`: the shell and the screen manager end, and
-init starts them again. `--repeat N` runs `allocprobe` N times: page runs, a `malloc`
-heap grown to about 1.5 MiB with churn and `realloc`, a nested child while it is
+init starts them again.
+
+At boot the page pool has to be the machine's RAM less the kernel (`--ram`, or
+the Pi's), and `allocprobe` takes half the free memory, up to 256 MB, as one
+run. `--repeat N` runs `allocprobe` N times: page runs, a `malloc` heap grown to about 1.5 MiB with churn and `realloc`, a nested child while it is
 live, and deliberate leaks. The kernel heap's live count and the free page count
 must be the same after the last run as after the first, so everything a reaped
 task held, leaked or not, came back.
