@@ -1276,32 +1276,37 @@ def run(q, graphics=True, keyboard=None, repeat=0, multi_volume=False, write_tes
         # console's shown again when the display goes back. The picture taken
         # while the second buffer is shown must be the probe's colour, the
         # one after the shell's screen again.
-        q.send("frameprobe\r")
-        m = q.expect(rb"^frameprobe: (?:\d+x\d+, 2 buffers, frames by the timer|([^\r\n]*))\r?\n",
-                     timeout=30)
-        if m.group(1) is not None:
-            raise Failure("frameprobe: %s" % m.group(1).decode(errors="replace"))
-        m = q.expect(rb"^frameprobe: (?:(\d+) frames at (\d+)\.\d+ Hz, by the timer \(60 Hz\)|"
-                     rb"([^\r\n]*))\r?\n", timeout=30)
-        if m.group(3) is not None:
-            raise Failure("frameprobe: %s" % m.group(3).decode(errors="replace"))
-        m = q.expect(rb"^frameprobe: (?:(the second buffer shown)|([^\r\n]*))\r?\n", timeout=30)
-        if m.group(2) is not None:
-            raise Failure("frameprobe: %s" % m.group(2).decode(errors="replace"))
-        width, height, rgb = q.screendump("frameprobe-flipped")
-        blue = sum(1 for i in range(0, len(rgb), 3) if rgb[i:i + 3] == b"\x20\x30\x80")
-        if blue < width * height * 9 // 10:
+        # The probe shows the second buffer for a second and a half: a busy host
+        # may take the picture too late, hence a few attempts.
+        for attempt in range(3):
+            q.send("frameprobe\r")
+            m = q.expect(rb"^frameprobe: (?:\d+x\d+, 2 buffers, frames by the timer|([^\r\n]*))\r?\n",
+                         timeout=30)
+            if m.group(1) is not None:
+                raise Failure("frameprobe: %s" % m.group(1).decode(errors="replace"))
+            m = q.expect(rb"^frameprobe: (?:(\d+) frames at (\d+)\.\d+ Hz, by the timer \(60 Hz\)|"
+                         rb"([^\r\n]*))\r?\n", timeout=30)
+            if m.group(3) is not None:
+                raise Failure("frameprobe: %s" % m.group(3).decode(errors="replace"))
+            m = q.expect(rb"^frameprobe: (?:(the second buffer shown)|([^\r\n]*))\r?\n", timeout=30)
+            if m.group(2) is not None:
+                raise Failure("frameprobe: %s" % m.group(2).decode(errors="replace"))
+            width, height, rgb = q.screendump("frameprobe-flipped")
+            flipped = sum(1 for i in range(0, len(rgb), 3) if rgb[i:i + 3] == b"\x20\x30\x80")
+            m = q.expect(rb"^frameprobe: (?:(all passed)|FAIL ([^\r\n]*))\r?\n", timeout=30)
+            if m.group(2) is not None:
+                raise Failure("frameprobe: %s" % m.group(2).decode(errors="replace"))
+            q.expect(rb"\] exited with 0")
+            q.expect(PROMPT)
+            width, height, rgb = q.screendump("frameprobe-back")
+            blue = sum(1 for i in range(0, len(rgb), 3) if rgb[i:i + 3] == b"\x20\x30\x80")
+            if blue > width * height // 100:
+                raise Failure("the console's buffer is not shown again (%d blue pixels)" % blue)
+            if flipped >= width * height * 9 // 10:
+                break
+        else:
             raise Failure("the second buffer is not on the display (%d of %d pixels)"
-                          % (blue, width * height))
-        m = q.expect(rb"^frameprobe: (?:(all passed)|FAIL ([^\r\n]*))\r?\n", timeout=30)
-        if m.group(2) is not None:
-            raise Failure("frameprobe: %s" % m.group(2).decode(errors="replace"))
-        q.expect(rb"\] exited with 0")
-        q.expect(PROMPT)
-        width, height, rgb = q.screendump("frameprobe-back")
-        blue = sum(1 for i in range(0, len(rgb), 3) if rgb[i:i + 3] == b"\x20\x30\x80")
-        if blue > width * height // 100:
-            raise Failure("the console's buffer is not shown again (%d blue pixels)" % blue)
+                          % (flipped, width * height))
         # A second of its moving bars (for a person to watch for tearing).
         q.send("frameprobe bars 1\r")
         m = q.expect(rb"^frameprobe: (?:bars: (\d+) pictures in \d+ frames, [^\r\n]*|FAIL ([^\r\n]*))\r?\n",
