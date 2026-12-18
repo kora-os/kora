@@ -1302,6 +1302,16 @@ def run(q, graphics=True, keyboard=None, repeat=0, multi_volume=False, write_tes
         blue = sum(1 for i in range(0, len(rgb), 3) if rgb[i:i + 3] == b"\x20\x30\x80")
         if blue > width * height // 100:
             raise Failure("the console's buffer is not shown again (%d blue pixels)" % blue)
+        # A second of its moving bars (for a person to watch for tearing).
+        q.send("frameprobe bars 1\r")
+        m = q.expect(rb"^frameprobe: (?:bars: (\d+) pictures in \d+ frames|FAIL ([^\r\n]*))\r?\n",
+                     timeout=60)
+        if m.group(2) is not None:
+            raise Failure("frameprobe bars: %s" % m.group(2).decode(errors="replace"))
+        if int(m.group(1)) < 2:
+            raise Failure("frameprobe bars drew %s pictures in a second" % m.group(1).decode())
+        q.expect(rb"\] exited with 0")
+        q.expect(PROMPT)
     yield ("frames: a signal at every frame, two display buffers flipped by the display's "
            "holder"), frames
 

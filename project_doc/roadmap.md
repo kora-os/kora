@@ -371,8 +371,8 @@ Three limits that everything after this would run into.
    is shown. Two buffers and a flip at the vertical blank, with a signal the
    programs can wait for, so a game draws one frame per refresh. On virt,
    which has no vertical blank, a timer paces it. Three steps: (a) the
-   kernel's two buffers, frames (the Pi's vsync interrupt, else a 60 Hz
-   timer), `display_flip` and the frame signal; (b) the screen manager
+   kernel's two buffers, frames (the Pi's pixel valve interrupt, else a
+   60 Hz timer), `display_flip` and the frame signal; (b) the screen manager
    draws into the buffer not shown and flips, so programs' screens no longer
    tear, and libscreen passes the frame signal on; (c) waiting for a frame
    in KoraCLI, Python and both BASICs.
