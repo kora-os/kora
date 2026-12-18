@@ -357,7 +357,7 @@ for the console work.
 
 Three limits that everything after this would run into.
 
-1. **All the memory** (in progress): the frame pool was a fixed 128 MB past the
+1. **All the memory** (done, #176): the frame pool was a fixed 128 MB past the
    kernel, so a 1 GB Pi 3 left about 820 MB unused. It is now the RAM the board
    has, found at boot: on a Pi from the firmware (up to the GPU's share, then
    from 1 GB up to the peripherals on a larger Pi 4), on virt from the device

@@ -96,9 +96,11 @@ categories:
         prs: [1]
       - id: all-memory
         name: All the board's memory
-        status: in_progress
+        status: completed
         description: Programs can use all the RAM the board has, found at boot, instead of a fixed 128 MB.
         milestone: 13
+        completed: 2026-12-18
+        prs: [176]
       - id: kernel-heap
         name: Kernel heap
         status: completed
