@@ -141,7 +141,14 @@ whose bit is freed), the input queue and the screen, each claimed, refused to
 another program and taken back at the holder's end; it borrows the display
 and the keyboard from the screen manager first, paints the screen red while
 it holds it, and the step checks that the shell's screen was drawn again
-once the manager took the display back. With `--keyboard`, the debug
+once the manager took the display back. `frameprobe` checks frames: a
+signal at every frame at the timer's 60 Hz (QEMU has no vertical blank),
+stopped when asked, and the display's two buffers, flipped only by the
+program holding the display, one flip at a time, done at the frame it
+names; the step takes a picture while the probe's second buffer is shown,
+which must be its colour, and one after, which must be the shell's screen
+again. `frameprobe bars` (a second of it here) is for a person to watch on a
+real display: a flash of red or a broken bar is tearing. With `--keyboard`, the debug
 console's `keylog` traces typed keys to the screen manager with the shell in
 front, then Meta+M to `inputprobe keys 4`, which borrows and claims the
 queue. `jobdemo`, `condemo` and `gfxdemo` draw on screens of their own,
