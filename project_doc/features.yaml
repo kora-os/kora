@@ -611,7 +611,7 @@ categories:
         milestone: 11
       - id: tear-free-display
         name: Tear-free display
-        status: planned
+        status: in_progress
         description: Two buffers flipped at the vertical blank, and a signal for programs to draw a frame per refresh.
         milestone: 13
       - id: graphics-library
