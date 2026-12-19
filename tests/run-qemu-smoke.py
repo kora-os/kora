@@ -1682,6 +1682,59 @@ def run(q, graphics=True, keyboard=None, repeat=0, multi_volume=False, write_tes
         q.expect(PROMPT)
     yield "gfxdemo paints a screen of its own, Escape closes it", gfxdemo
 
+    def gfxdemo_bars():
+        # A picture at every frame, each painted red before its bars: with the
+        # machine stopped for the pictures, the display must only ever hold
+        # whole ones, every row the same and no red, the pointer's too.
+        q.send("gfxdemo bars\r")
+        q.expect(rb"gfxdemo: bars on screen \d+, Escape closes it")
+        rows = set()
+        for i in range(8):
+            time.sleep(0.15)
+            q.monitor("stop")
+            try:
+                width, height, rgb = q.screendump("gfxdemo-bars")
+            finally:
+                q.monitor("cont")
+            first = rgb[:width * 3]
+            colours = {first[x:x + 3] for x in range(0, len(first), 3)}
+            if i == 0 and colours == {b"\0\0\0"}:
+                continue  # its screen is open, the first picture still to come
+            if colours != {b"\0\0\0", b"\xff\xff\xff"}:
+                raise Failure("the bars' picture %d has the colours %s" % (i, sorted(colours)[:4]))
+            for y in range(1, height):
+                if rgb[y * width * 3:(y + 1) * width * 3] != first:
+                    raise Failure("the bars' picture %d is broken at row %d" % (i, y))
+            rows.add(first)
+        if len(rows) < 2:
+            raise Failure("the bars do not move")
+        q.key("esc")
+        m = q.expect(rb"^gfxdemo: (\d+) pictures in (\d+) frames\r?$", timeout=30)
+        if not 2 <= int(m.group(1)) <= int(m.group(2)) + 2:
+            raise Failure("gfxdemo drew %s pictures in %s frames"
+                          % (m.group(1).decode(), m.group(2).decode()))
+        q.expect(rb"\] exited with 0")
+        q.expect(PROMPT)
+    yield "gfxdemo bars: a picture a frame, only whole ones on the display", gfxdemo_bars
+
+    def console_output_rate():
+        # The console shows its text a frame at a time, but takes a program's
+        # writes meanwhile: 900 lines, a write or more each, would take 15
+        # seconds at a write a frame.
+        q.send("micropython\r")
+        q.expect(rb">>> $", timeout=30)
+        q.send("import time; t = time.ticks_ms(); _ = [print(i) for i in range(900)]; "
+               "print('took', time.ticks_diff(time.ticks_ms(), t))\r")
+        m = q.expect(rb"^took (\d+)\r?$", timeout=60)
+        q.expect(rb">>> $")
+        time.sleep(0.2)
+        q.key("ctrl-d")
+        q.expect(rb"\] exited with 0")
+        q.expect(PROMPT)
+        if int(m.group(1)) >= 12000:
+            raise Failure("900 lines took %s ms" % m.group(1).decode())
+    yield "a console takes lines faster than the display shows them", console_output_rate
+
     COLOURS = {b"red": (255, 0, 0), b"green": (0, 255, 0), b"blue": (0, 0, 255)}
 
     def uniform(name, colour):

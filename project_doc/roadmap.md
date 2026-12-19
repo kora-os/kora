@@ -372,10 +372,10 @@ Three limits that everything after this would run into.
    programs can wait for, so a game draws one frame per refresh. On virt,
    which has no vertical blank, a timer paces it. Three steps: (a) the
    kernel's two buffers, frames (the Pi's pixel valve interrupt, else a
-   60 Hz timer), `display_flip` and the frame signal; (b) the screen manager
-   draws into the buffer not shown and flips, so programs' screens no longer
-   tear, and libscreen passes the frame signal on; (c) waiting for a frame
-   in KoraCLI, Python and both BASICs.
+   60 Hz timer), `display_flip` and the frame signal (done); (b) the screen
+   manager draws into the buffer not shown and flips, so programs' screens no
+   longer tear, and libscreen passes the frame signal on (done); (c) waiting
+   for a frame in KoraCLI, Python and both BASICs.
 3. **Writable cards**: SD cards and USB drives are read-only unless the kernel
    is built with `--storage-writable`. What is left to prove on real cards
    before writes are the default, so that programs, pictures and compiler
