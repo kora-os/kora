@@ -165,6 +165,12 @@ categories:
         description: A task woken for another core runs at once, through a reschedule IPI, instead of on that core's next tick.
         milestone: 7
         prs: [166]
+      - id: cpu-speed
+        name: CPU speed
+        status: in_progress
+        description: Full speed while there is work and the minimum when quiet; a program can hold full speed (turbo), and force_turbo=1 keeps it always.
+        platforms: [rpi3, rpi4]
+        milestone: 13
       - id: threads
         name: Threads and jobs
         status: completed
