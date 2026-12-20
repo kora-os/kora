@@ -1320,6 +1320,48 @@ def run(q, graphics=True, keyboard=None, repeat=0, multi_volume=False, write_tes
     yield ("frames: a signal at every frame, two display buffers flipped by the display's "
            "holder"), frames
 
+    def clock():
+        # The CPU's speed: QEMU's firmware has one for the Pis and virt has
+        # none, so what is checked is who holds turbo: a program while it
+        # runs, and nobody once it has ended, by itself or by a fault.
+        speed = (rb"clock: no CPU clock to set on this board" if q.machine == "virt" else
+                 rb"clock: CPU fixed at \d+ MHz, its only speed")
+
+        def holder():
+            """The program `clock` names as holding turbo (b"no program": none)."""
+            q.debug("clock")
+            q.expect(speed + rb"\r?\n")
+            return q.expect(rb"clock: turbo for (no program|\w+ \(pid \d+\))\r?\n").group(1)
+
+        def none_left():
+            if holder() != b"no program":
+                raise Failure("turbo is still held")
+
+        none_left()
+        q.send("clockprobe\r")
+        for what in (rb"after 2 idle seconds", rb"again", rb"after 2 idle seconds with turbo"):
+            q.expect(rb"^clockprobe: " + what + rb": \d+\.\d ms\r?\n", timeout=60)
+        q.expect(rb"^clockprobe: done\r?\n")
+        q.expect(PROMPT)
+        none_left()
+        q.send("clockprobe hold 4 &\r")
+        q.expect(rb"clockprobe: holding turbo")
+        if not holder().startswith(b"clockprobe "):
+            raise Failure("clock does not show clockprobe's turbo")
+        q.expect(rb"clockprobe: ending with it", timeout=30)
+        for _ in range(100):  # a prompt reaps the finished job
+            if not any(name == "clockprobe" for *_, name in ps_table(q)):
+                break
+        else:
+            raise Failure("clockprobe's job was not reaped")
+        none_left()
+        q.send("clockprobe crash\r")
+        q.expect(rb"clockprobe: crashing with turbo")
+        q.expect(rb"exited with -11", timeout=30)
+        q.expect(PROMPT)
+        none_left()
+    yield "clock: the CPU's speed shown, turbo held by a program until it gives it back or ends", clock
+
     def jobdemo():
         # One job, then one per core: the renderings must agree (the demo
         # checks), and with several cores the jobs must run in parallel. The
