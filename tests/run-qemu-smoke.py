@@ -299,9 +299,11 @@ def sd_fixture():
     return module
 
 
-def storage_steps(q, what, label, writable, cores):
+def storage_steps(q, what, label, writable, kept, cores):
     """Steps for a scratch drive from tests/create-sd-card-image.py (an SD card or
-    a USB drive) whose FAT32 volume is labelled `label`."""
+    a USB drive) whose FAT32 volume is labelled `label`: `writable` unless the
+    kernel was built --storage-read-only, its writes `kept` in the image when
+    it is attached writable (else they go to a QEMU snapshot)."""
     # FAT32 writes go one sector per request, and in QEMU a USB command takes
     # several full-speed frames: copying BIG.BIN to a USB drive takes a minute.
     timeout = 300 if what.startswith("USB") else 30
@@ -360,8 +362,8 @@ def storage_steps(q, what, label, writable, cores):
             q.expect(rb"\] exited with 0", timeout)
             q.expect(PROMPT, timeout)
         check_sums({"COPY.BIN": "BIG.BIN", "NEWDIR/NOTE.TXT": "README.TXT"})
-    yield ("%s: writes, verified on the host afterwards" % what if writable else
-           "%s: read-only unless built --storage-writable" % what), writes
+    yield ("%s: writes without a sync%s" % (what, ", verified on the host afterwards" if kept else "")
+           if writable else "%s: read-only in a --storage-read-only kernel" % what), writes
 
 
 def kernel_steps(q, cores):
@@ -475,8 +477,8 @@ def run(q, graphics=True, keyboard=None, repeat=0, multi_volume=False, write_tes
         koracli_os_mode(q, timeout=90)
     yield "boots to the shell (KoraCLI), on a screen of its own", boot
 
-    for what, label, writable in media:
-        yield from storage_steps(q, what, label, writable, cores)
+    for what, label, writable, kept in media:
+        yield from storage_steps(q, what, label, writable, kept, cores)
 
     def ls():
         q.send("ls /bin\r")
@@ -3351,7 +3353,8 @@ def main():
     parser.add_argument("--no-graphics", action="store_true")
     parser.add_argument("--sd", help="raspi3b/raspi4b: SD card image (tests/create-sd-card-image.py)")
     parser.add_argument("--sd-writable", action="store_true",
-                        help="attach the card writable; the kernel must be built --storage-writable")
+                        help="attach the card writable, so what is written stays in the image "
+                             "(default: a QEMU snapshot)")
     parser.add_argument("--ramdisk", type=int, metavar="MB",
                         help="the kernel was built --ramdisk with this many MB: check it, and write to it "
                              "when it is the root")
@@ -3359,7 +3362,10 @@ def main():
     parser.add_argument("--expect-unclean", metavar="LABEL",
                         help="the volume labelled LABEL mounts without its clean bit, and is reported")
     parser.add_argument("--usb-stick-writable", action="store_true",
-                        help="attach the USB drive writable; the kernel must be built --storage-writable")
+                        help="attach the USB drive writable, so what is written stays in the image "
+                             "(default: a QEMU snapshot)")
+    parser.add_argument("--storage-read-only", action="store_true",
+                        help="the kernel was built --storage-read-only: SD cards and USB drives are read-only")
     parser.add_argument("--kernel")
     parser.add_argument("--qemu", default="qemu-system-aarch64")
     parser.add_argument("--out")
@@ -3397,7 +3403,8 @@ def main():
     if args.sd:
         if not args.machine.startswith("raspi") or not os.path.isfile(args.sd):
             parser.error("--sd requires raspi3b or raspi4b and an existing card image")
-        # Read-only runs never touch the image (QEMU's SD card cannot be read-only).
+        # Without --sd-writable the image never changes: what the kernel
+        # writes goes to a QEMU snapshot (QEMU's SD card cannot be read-only).
         drive = "format=raw,file=%s%s" % (os.path.abspath(args.sd).replace(",", ",,"),
                                           "" if args.sd_writable else ",snapshot=on")
         if args.machine == "raspi3b":
@@ -3422,6 +3429,8 @@ def main():
                   "-device", "usb-kbd"]
     elif args.usb_stick_writable:
         parser.error("--usb-stick-writable requires --usb-stick")
+    if args.storage_read_only and (args.sd_writable or args.usb_stick_writable):
+        parser.error("a --storage-read-only kernel writes nothing: attach the drives without -writable")
     if args.keyboard:
         # QEMU's raspi4b has no PCIe, so no xHCI and no USB keyboard.
         if args.machine == "raspi4b":
@@ -3491,7 +3500,7 @@ def main():
                 q.expect(rb"^circle: USB mouse ready")
             q.expect(rb"^circle: USB keyboard ready")
             want = (str(os.path.getsize(args.usb_stick) // (1024 * 1024)).encode(),
-                    b"writable" if args.usb_stick_writable else b"read-only")
+                    b"read-only" if args.storage_read_only else b"writable")
             if m.groups() != want:
                 raise Failure("USB drive line %r, want %s" % (m.group(0), want))
             print("ok   - USB drive: %s MB, %s" % (m.group(1).decode(), m.group(2).decode()))
@@ -3517,7 +3526,7 @@ def main():
             if args.sd is not None:
                 mb = os.path.getsize(args.sd) // (1024 * 1024)
                 want = (b"SDHC/SDXC" if mb > 2048 else b"SDSC", str(mb).encode(),
-                        b"writable" if args.sd_writable else b"read-only")
+                        b"read-only" if args.storage_read_only else b"writable")
                 if (m.group(2), m.group(3), m.group(4)) != want:
                     raise Failure("SD card line %r, want %s" % (m.group(1), want))
             print("ok   - SD slot: %s" % m.group(1).decode())
@@ -3552,8 +3561,9 @@ def main():
             q.expect(rb"\[virtio-input\] mouse ready")
             q.expect(rb"\[virtio-input\] tablet ready")
             print("ok   - VirtIO mouse and tablet ready")
-        media = ([("SD card", "SDCARD", args.sd_writable)] if args.sd else []) + \
-            ([("USB drive", "USBSTICK", args.usb_stick_writable)] if args.usb_stick else [])
+        storage_writable = not args.storage_read_only
+        media = ([("SD card", "SDCARD", storage_writable, args.sd_writable)] if args.sd else []) + \
+            ([("USB drive", "USBSTICK", storage_writable, args.usb_stick_writable)] if args.usb_stick else [])
         keyboard = ("VirtIO" if args.machine == "virt" else "USB") if args.keyboard else None
         mouse = ("VirtIO" if args.machine == "virt" else "USB") if args.mouse else None
         for name, check in run(q, not args.no_graphics, keyboard, args.repeat, args.multi_volume,

@@ -42,6 +42,8 @@ def options():
     parser.add_argument("--sd-image", nargs="?", const="", metavar="FILE",
                         help="make a FAT32 SD image (default filename: build/koraos-boot.img)")
     parser.add_argument("--sd-size", type=int, metavar="MIB", help="SD image size (default: 128 MiB)")
+    parser.add_argument("--storage-read-only", action="store_true",
+                        help="kernels that never write to SD cards and USB drives (default: they write)")
     parser.add_argument("--clean", action="store_true", help="clean the build directory before building")
     parser.add_argument("--userfs-only", action="store_true",
                         help="assemble build/userfs/koraos.img only, for kernel builds of your own "
@@ -51,8 +53,10 @@ def options():
     wants_sd = args.install_to is not None or args.sd_image is not None
     if args.action == "clean" and (args.target or wants_sd or args.run or args.smoke):
         parser.error("clean operates on the whole build directory")
-    if args.userfs_only and (args.target or wants_sd or args.run or args.smoke or args.action):
-        parser.error("--userfs-only builds no kernel: it takes no targets, SD output, --run or --smoke")
+    if args.userfs_only and (args.target or wants_sd or args.run or args.smoke or args.action
+                             or args.storage_read_only):
+        parser.error("--userfs-only builds no kernel: it takes no targets, SD output, --run, --smoke "
+                     "or --storage-read-only")
     if args.sd_size is not None and (args.sd_image is None or not 64 <= args.sd_size <= 4096):
         parser.error("--sd-size requires --sd-image and a size from 64 to 4096 MiB")
     requested = args.target or ([*HARDWARE] if wants_sd else ["qemu_virt"])
@@ -232,16 +236,17 @@ def build(args, out, paths, cmake_components, programs, install_to, image_out):
         print(f"Userfs ready at {userfs}", flush=True)
         return userfs
     common = [config, "--build-dir", kernels, "--userfs-dir", userfs.parent]
+    storage = ["--storage-read-only"] if args.storage_read_only else []
     disk_targets = [target for target in args.targets if target not in QEMU_PI]
     ramdisk_targets = [target for target in args.targets if target in QEMU_PI]
     with ExitStack() as stack:
         stage = Path(stack.enter_context(tempfile.TemporaryDirectory(prefix="sd-", dir=out))) if install_to else None
         if disk_targets:
             destination = ["--install-to", stage] if stage else []
-            run(kernel_build, *common, *target_flags(disk_targets), *destination)
+            run(kernel_build, *common, *storage, *target_flags(disk_targets), *destination)
         if ramdisk_targets:
             size = (userfs.stat().st_size + MIB - 1) // MIB
-            run(kernel_build, *common, *target_flags(ramdisk_targets), "--ramdisk", f"{size}M")
+            run(kernel_build, *common, *storage, *target_flags(ramdisk_targets), "--ramdisk", f"{size}M")
         for test, report in tests:
             # --source: the checkout with the smoke test's harness,
             # tests/run-qemu-smoke.py, which is kora's.

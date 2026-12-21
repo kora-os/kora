@@ -546,10 +546,12 @@ categories:
         prs: [67]
       - id: storage-writes
         name: Writes to SD cards and USB drives
-        status: in_progress
-        description: SD cards and USB drives writable by default on a Pi; today it takes a kernel built for it.
+        status: completed
+        description: SD cards and USB drives writable by default on a Pi, each write on the card when its file closes; --storage-read-only builds keep a card safe.
         platforms: [rpi3, rpi4]
         milestone: 13
+        completed: 2026-12-21
+        prs: [180, 181]
 
   - id: display
     name: Display and graphics

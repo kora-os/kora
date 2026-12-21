@@ -30,7 +30,7 @@ cd kora
 | `./build.sh --run` | Build and open a QEMU `virt` window. At the KoraCLI prompt, type `!gozx` or `!go64`. |
 | `./run.sh` | Open the last build again, without building (a target never built is built first). |
 | `./run.sh --build` | Build, then run: the same as `./build.sh --run`. |
-| `./run.sh --writable` | Run on a writable copy of the volume, `build/run/koraos.img`, kept between runs until the volume is rebuilt (`--fresh` starts it again). Sync (`os.sync()`) before quitting QEMU. |
+| `./run.sh --writable` | Run on a writable copy of the volume, `build/run/koraos.img`, kept between runs until the volume is rebuilt (`--fresh` starts it again). What a program wrote is on it once the file is closed. |
 | `./run.sh --target qemu_raspi3b` | Run the Pi 3 in QEMU (`qemu_raspi4b`, the Pi 4), with the volume as its ramdisk. |
 | `./run.sh --headless` | The serial line only, no window: the kernel's debug console, with a copy of what the screens show. |
 | `./build.sh --smoke` | Build and run both emulator smoke tests in headless QEMU. |
@@ -41,7 +41,7 @@ cd kora
 
 A bare `./build.sh` builds QEMU `virt` and leaves the outputs in `build/`. Select multiple targets with repeated `--target` flags or use `--target all` for all five kernel targets. For example, `./build.sh --target qemu_raspi3b --run` builds and launches the Pi 3 QEMU variant with the system embedded in its ramdisk. Prefer `virt` for interactive keyboard testing. For a full option list, run `./build.sh --help` and `./run.sh --help`; `run.sh` passes `--smp`, `--accel hvf` and QEMU's own arguments (after `--`) to `kernel/run-qemu.sh`.
 
-Use `--sd-size` to choose another SD image size in MiB, or set `--build-dir` to keep independent build trees. `./build.sh clean` removes generated outputs from the selected build directory. `--clean` clears the same outputs before rebuilding. Custom SD images outside the generated directories are kept.
+The Pi kernels write to the SD card and USB drives; add `--storage-read-only` for kernels that never do. Use `--sd-size` to choose another SD image size in MiB, or set `--build-dir` to keep independent build trees. `./build.sh clean` removes generated outputs from the selected build directory. `--clean` clears the same outputs before rebuilding. Custom SD images outside the generated directories are kept.
 
 On macOS, install the tools with `brew install cmake llvm lld mtools ripgrep qemu` and have Python 3 and Git available. On Ubuntu, install `git python3 cmake make clang lld llvm mtools ripgrep qemu-system-arm`. QEMU is required for `--run` and `--smoke`.
 

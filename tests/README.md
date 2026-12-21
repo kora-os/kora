@@ -222,11 +222,13 @@ the kernel's `tests/create-sd-card-image.py` in the SD slot, and on raspi3b `--u
 IMAGE` (made with `--label USBSTICK`) plugs it into QEMU's USB next to a QEMU
 USB keyboard. Each drive's steps find its volume, checksum an odd-sized file
 with `sumprobe` from core 0 (where USB interrupts arrive) and from the last
-core, run a program from it, and check that `mkdir` is refused. With
-`--sd-writable` / `--usb-stick-writable` and a `--storage-writable` kernel they
-copy files and make a directory instead, with no sync (each command leaves the
-drive clean); `tests/run-qemu-storage-write.py --media sd|usb|both` wraps that
-and checks each drive on the host afterwards with `fsck.fat`, mtools readback,
+core, run a program from it, then copy files and make a directory, with no
+sync (each command leaves the drive clean). Without `--sd-writable` /
+`--usb-stick-writable` those writes go to a QEMU snapshot and the image never
+changes. With `--storage-read-only`, for a kernel built that way, the drive
+must be read-only and `mkdir` refused instead.
+`tests/run-qemu-storage-write.py --media sd|usb|both` attaches scratch drives
+writable and checks each on the host afterwards with `fsck.fat`, mtools readback,
 identical FAT copies and the clean bit. A drive made with `--unclean` (its
 clean bit cleared, as if taken out mid-write) is reported at boot:
 `--expect-unclean LABEL` checks that line, and that no other volume has it.
