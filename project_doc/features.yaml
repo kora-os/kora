@@ -418,6 +418,11 @@ categories:
         description: A BASIC program compiled to Python on its first run and cached, for speed.
         prs: [169, 170, 171, 172]
         completed: 2026-12-10
+      - id: koracli-frames
+        name: Animation frames
+        status: completed
+        description: frame() in Python and WAIT in both BASICs show a whole picture and wait for the display's next frame.
+        completed: 2026-12-21
       - id: koracli-graphics-layer
         name: Graphics over the console
         status: wish
@@ -619,7 +624,7 @@ categories:
         name: Tear-free display
         status: completed
         description: Two buffers flipped at the vertical blank, and a signal for programs to draw a frame per refresh.
-        completed: 2026-12-20
+        completed: 2026-12-21
         prs: [177, 179]
       - id: graphics-library
         name: Graphics library
