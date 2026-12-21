@@ -2660,6 +2660,94 @@ def run(q, graphics=True, keyboard=None, repeat=0, multi_volume=False, write_tes
     yield ("koracli bbc graphics: BBC BASIC's MODE, GCOL, CIRCLE, RECTANGLE and PLOT on the "
            "canvas, then SOUND in both BASICs; COLOUR l, p and COLOR in text mode"), koracli_bbc_graphics
 
+    def koracli_frames():
+        # A frame waited for from each language (KoraCLI, roadmap 13.2c):
+        # Python's frame(), Classic BASIC's and BBC BASIC's WAIT, which take
+        # a frame each, at 60 a second or so. What is drawn after a wait and
+        # not waited for still shows before input() waits. Then pictures that
+        # BBC BASIC paints red before each is done: with the machine stopped,
+        # the display must only ever hold whole ones. ESC stops a WAIT.
+        koracli_front = rb"screens: screen \d+ in front \(koracli\)"
+
+        def paced(m, least, what):
+            if int(m.group(1)) < least:
+                raise Failure("koracli frames: 60 in %s took %s" % (what, m.group(1).decode()))
+
+        q.key("f3")
+        q.expect(rb"\x1b\[J>>> ")
+        time.sleep(0.2)
+        q.send('import time; t = time.ticks_ms(); n = [frame() for _ in range(60)]; '
+               'print("paced", time.ticks_diff(time.ticks_ms(), t))\r')
+        paced(q.expect(rb"^paced (\d+)\r?$", timeout=30), 900, "Python")
+        q.expect(rb">>> ")
+        q.send('mode(); frame(); rect(0, 0, 320, 200, 4, fill=True); print("typed", input())\r')
+        q.expect(rb"screens: screen \d+ open for canvas \(pid \d+\), 320x200")
+        time.sleep(0.5)
+        got = pixel(q.screendump("koracli-frames-input"), 512, 384)
+        if not near(got, (170, 0, 0)):
+            raise Failure("koracli frames: drawn before input() and not shown: %s" % (got,))
+        q.send("hello\r")
+        q.expect(rb"^typed hello\r?$")
+        q.expect(rb">>> ")
+        time.sleep(0.2)
+        q.send("canvas.close()\r")
+        q.expect(rb"screens: screen \d+ closed \(canvas\), closed by its program")
+        q.expect(rb">>> ")
+
+        q.key("f4")
+        q.expect(rb"READY\.\r?\n")
+        time.sleep(0.2)
+        q.send('T = TI: FOR I = 1 TO 60: WAIT: NEXT: PRINT "PACED"; TI - T\r')
+        paced(q.expect(rb"^PACED (\d+) *\r?$", timeout=30), 54, "Classic BASIC")
+        q.expect(rb"^READY\.\r?$")
+        time.sleep(0.2)
+
+        q.key("f4")
+        q.expect(rb"^BBC BASIC\r?$")
+        time.sleep(0.2)
+        q.send("MODE 1: T% = TIME: FOR I% = 0 TO 119: GCOL 1: RECTANGLE FILL 0, 0, 1279, 1023: "
+               "GCOL 0: RECTANGLE FILL 0, 0, 1279, 1023: GCOL 3: "
+               "RECTANGLE FILL I% * 8, 0, 160, 1023: WAIT: NEXT: PRINT \"PACED\"; TIME - T%\r")
+        q.expect(rb"screens: screen \d+ open for canvas \(pid \d+\), 320x256")
+        rows = set()
+        for i in range(6):
+            time.sleep(0.2)
+            q.monitor("stop")
+            try:
+                width, height, rgb = q.screendump("koracli-frames")
+            finally:
+                q.monitor("cont")
+            first = rgb[:width * 3]
+            colours = {first[x:x + 3] for x in range(0, len(first), 3)}
+            if not colours <= {b"\0\0\0", b"\xff\xff\xff"}:
+                raise Failure("koracli frames: picture %d has the colours %s"
+                              % (i, sorted(colours)[:4]))
+            for y in range(1, height):
+                if rgb[y * width * 3:(y + 1) * width * 3] != first:
+                    raise Failure("koracli frames: picture %d is broken at row %d" % (i, y))
+            rows.add(first)
+        if len(rows) < 3:
+            raise Failure("koracli frames: the bar does not move")
+        # MODE's codes come before it on the line.
+        paced(q.expect(rb"PACED *(\d+)\r?$", timeout=60), 180, "BBC BASIC, twice,")
+        time.sleep(0.2)
+        q.send("MODE 7\r")
+        q.expect(koracli_front)
+        q.expect(rb"screens: screen \d+ closed \(canvas\), closed by its program")
+        time.sleep(0.3)
+        q.send("REPEAT: WAIT: UNTIL FALSE\r")
+        time.sleep(0.5)
+        q.key("esc")
+        q.expect(rb"^Escape\r?$")
+        time.sleep(0.2)
+        q.key("f4")
+        q.expect(rb"^Classic BASIC\r?$")
+        q.expect(rb"^READY\.\r?$")
+        q.key("f2")
+        q.expect(rb"\x1b\[J\$ ")
+    yield ("koracli frames: frame() in Python and WAIT in both BASICs, a picture each, only "
+           "whole ones on the display"), koracli_frames
+
     if keyboard:
         gap = 0.1 if keyboard == "USB" else 0.02
 

@@ -367,7 +367,7 @@ Three limits that everything after this would run into.
    the pool. The MMU maps 4 GB, so an 8 GB Pi 4 uses just under half its RAM;
    more needs larger page tables and the system calls' pointer checks, when
    something asks for it.
-2. **A tear-free display** (in progress): one framebuffer is written while it
+2. **A tear-free display** (done): one framebuffer is written while it
    is shown. Two buffers and a flip at the vertical blank, with a signal the
    programs can wait for, so a game draws one frame per refresh. On virt,
    which has no vertical blank, a timer paces it. Three steps: (a) the
@@ -375,7 +375,7 @@ Three limits that everything after this would run into.
    60 Hz timer), `display_flip` and the frame signal (done); (b) the screen
    manager draws into the buffer not shown and flips, so programs' screens no
    longer tear, and libscreen passes the frame signal on (done); (c) waiting
-   for a frame in KoraCLI, Python and both BASICs.
+   for a frame in KoraCLI: `frame()` in Python, `WAIT` in both BASICs (done).
 3. **Writable cards**: SD cards and USB drives are read-only unless the kernel
    is built with `--storage-writable`. What is left to prove on real cards
    before writes are the default, so that programs, pictures and compiler
