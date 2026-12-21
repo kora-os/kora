@@ -14,7 +14,8 @@ python3 -m unittest discover -s tests -p 'test_*.py' -v
 ```
 
 `test_install.py` checks how `--install-to` updates a mounted card;
-`test_write_image.py` the write test's scratch root.
+`test_write_image.py` the write test's scratch root; `test_smoke_expect.py`
+how the smoke test reads the serial line (below).
 
 ## Feature status file
 
@@ -50,7 +51,11 @@ The serial line is the kernel debug console, with `conlog on` (the default
 under QEMU): the test types every shell command through the debug console's
 `type` (`q.send`), presses named keys with `key` (`q.key`), sends debug
 console commands as they are (`q.debug`), and reads what the consoles show
-from the copy conlog puts on the line. A typing error (a dropped event, a
+from the copy conlog puts on the line. That output arrives in pieces, so
+`q.expect` takes a match only once more output cannot change it: `$` is a
+line's end, and a number at the end of what has come may still grow (a
+pattern like `^paced (\d+)\r?$` waits for the line, not for its first
+digits). A typing error (a dropped event, a
 character no key types) fails the step at once. Steps that test a keyboard
 itself type with QEMU's `sendkey` instead.
 
