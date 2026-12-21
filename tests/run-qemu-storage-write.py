@@ -76,8 +76,9 @@ def verify(image, output, what):
 def main():
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("--userfs-dir", default=str(ROOT / "build/userfs"))
-    parser.add_argument("--build-dir", default=str(ROOT / "build/kernel"),
-                        help="the kernel's build root")
+    parser.add_argument("--build-dir",
+                        help="the kernel's build root (default: build/kernel, else build/storage-writable, "
+                             "where writes once needed a kernel of their own)")
     parser.add_argument("--size-mib", type=int, choices=sd_card.CARD_MIB, default=4096,
                         help="SD card size (the USB drive is 64 MiB)")
     parser.add_argument("--target", choices=("qemu_raspi3b", "qemu_raspi4b"), default="qemu_raspi3b")
@@ -87,6 +88,9 @@ def main():
     args = parser.parse_args()
     if args.media != "sd" and args.target != "qemu_raspi3b":
         parser.error("USB drives need qemu_raspi3b (QEMU's raspi4b has no PCIe)")
+    if args.build_dir is None:
+        args.build_dir = next((str(root) for root in (ROOT / "build/kernel", ROOT / "build/storage-writable")
+                               if (root / "debug" / args.target).is_dir()), str(ROOT / "build/kernel"))
     output = Path(args.out or Path(args.build_dir) / "debug" / args.target / "qemu-storage-write").resolve()
     output.mkdir(parents=True, exist_ok=True)
     shared = Path(args.userfs_dir).resolve() / "koraos.img"
