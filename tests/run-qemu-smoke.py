@@ -43,6 +43,28 @@ class Failure(Exception):
     pass
 
 
+# Bytes that may come next: one that kills a `$` or `\Z` at the end (NUL),
+# and ones that extend a digit, a word or a run of spaces.
+CONTINUATIONS = (b"\0", b"0", b"a", b" ")
+
+
+def settled_match(regex, text):
+    """The first match of `regex` in `text`, output that has come so far, if
+    more output cannot change it; else None. The serial line delivers output
+    in pieces, so a match that reaches the end of `text` may not be the one
+    the whole line gives: `^paced (\\d+)\\r?$` would take "98" of "987", the
+    7 still to come, since `$` matches at the end of the text. Such a match
+    waits for more output."""
+    match = regex.search(text)
+    if match is None or match.end() < len(text):
+        return match
+    for more in CONTINUATIONS:
+        longer = regex.search(text + more)
+        if longer is None or longer.span() != match.span():
+            return None
+    return match
+
+
 def ram_mib(text):
     """QEMU's -m, "256M" or "2G", in MB."""
     return int(text[:-1]) * {"M": 1, "G": 1024}[text[-1].upper()]
@@ -70,11 +92,12 @@ class Qemu:
 
     def expect(self, pattern, timeout=30):
         """Wait until `pattern` (bytes regex) appears in the output; consume
-        the output up to the end of the match."""
+        the output up to the end of the match. `$` is a line's end: a line
+        still arriving does not match it (settled_match)."""
         regex = re.compile(pattern, re.MULTILINE)
         deadline = time.monotonic() + timeout
         while True:
-            match = regex.search(self.pending)
+            match = settled_match(regex, self.pending)
             if match:
                 self.pending = self.pending[match.end():]
                 return match
@@ -1723,11 +1746,11 @@ def run(q, graphics=True, keyboard=None, repeat=0, multi_volume=False, write_tes
         # writes meanwhile: 900 lines, a write or more each, would take 15
         # seconds at a write a frame.
         q.send("micropython\r")
-        q.expect(rb">>> $", timeout=30)
+        q.expect(rb"^>>> ", timeout=30)
         q.send("import time; t = time.ticks_ms(); _ = [print(i) for i in range(900)]; "
                "print('took', time.ticks_diff(time.ticks_ms(), t))\r")
         m = q.expect(rb"^took (\d+)\r?$", timeout=60)
-        q.expect(rb">>> $")
+        q.expect(rb"^>>> ")
         time.sleep(0.2)
         q.key("ctrl-d")
         q.expect(rb"\] exited with 0")
