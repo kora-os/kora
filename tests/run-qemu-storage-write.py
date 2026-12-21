@@ -2,9 +2,10 @@
 """QEMU SD card and USB drive writes: a --storage-writable kernel on disposable drives, checked on the host.
 
 Builds scratch drive images (the kernel's tests/create-sd-card-image.py), runs the smoke
-test with them attached writable (the write steps copy files, make a
-directory and sync), then checks each drive's FAT32 partition on the host:
-fsck.fat, exact contents through mtools, and identical FAT copies. The kernel
+test with them attached writable (the write steps copy files and make a
+directory, with no sync), then checks each drive's FAT32 partition on the
+host: fsck.fat, exact contents through mtools, identical FAT copies and the
+clean bit (each command leaves the drive clean when it ends). The kernel
 must come from a build with --storage-writable, e.g.
 
   ./build.sh --userfs-only
@@ -66,8 +67,11 @@ def verify(image, output, what):
         for index in range(1, fat_count):
             start = (reserved + index * fat_sectors) * 512
             if raw[start:start + len(primary)] != primary:
-                raise RuntimeError("FAT copies differ on the %s after sync" % what)
-    print("QEMU %s writes: fsck clean, FAT copies identical, exact contents verified" % what)
+                raise RuntimeError("FAT copies differ on the %s after its writes" % what)
+        flags = struct.unpack_from("<I", primary, 4)[0]
+        if flags & 0x0c000000 != 0x0c000000:
+            raise RuntimeError("the %s is left dirty or has a recorded I/O error" % what)
+    print("QEMU %s writes: fsck clean, FAT copies identical and clean, exact contents verified" % what)
 
 
 def main():
