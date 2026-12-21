@@ -283,8 +283,8 @@ jobs:
       - name: Read a scratch USB drive from every core, beside a USB keyboard
         if: matrix.profile == 'usb-read-only'
         run: |
-          kernel/tests/create-sd-card-image.py build/userfs/koraos.img --output build/usb-stick.img --label USBSTICK
-          tests/run-qemu-smoke.py --target qemu_raspi3b --stress 3 --usb-stick build/usb-stick.img --out build/kernel/debug/qemu_raspi3b/qemu-${{ matrix.profile }}
+          kernel/tests/create-sd-card-image.py build/userfs/koraos.img --output build/usb-stick.img --label USBSTICK --unclean
+          tests/run-qemu-smoke.py --target qemu_raspi3b --stress 3 --usb-stick build/usb-stick.img --expect-unclean USBSTICK --out build/kernel/debug/qemu_raspi3b/qemu-${{ matrix.profile }}
       - name: Build raspi3b with storage writes enabled
         if: endsWith(matrix.profile, 'writable')
         run: kernel/build.sh --target qemu_raspi3b --storage-writable --build-dir build/storage-writable --userfs-dir build/userfs

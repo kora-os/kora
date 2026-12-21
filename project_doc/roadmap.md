@@ -379,7 +379,13 @@ Three limits that everything after this would run into.
 3. **Writable cards**: SD cards and USB drives are read-only unless the kernel
    is built with `--storage-writable`. What is left to prove on real cards
    before writes are the default, so that programs, pictures and compiler
-   output can be saved on a Pi.
+   output can be saved on a Pi. Two steps: (a) what is written reaches the
+   card when it happens: a file written to is synced when it is closed (or
+   its program ends), and a new directory, a removal or a rename before the
+   call returns, so a card taken out at the prompt is whole and clean; a
+   card found unclean at boot is reported and keeps its mark for a computer's
+   check (done); (b) writes on by default, `--storage-read-only` to keep a
+   card safe, tried on both Pis with SD cards and USB drives.
 
 Hardware fixes that fit between steps, from the kernel's issues: key repeat
 (#37), keyboards behind a hub on the Pi 3 (#36), USB drive speed on the Pi 3

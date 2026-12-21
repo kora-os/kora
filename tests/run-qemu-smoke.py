@@ -352,11 +352,12 @@ def storage_steps(q, what, label, writable, cores):
             q.expect(rb"mkdir: cannot create")
             q.expect(PROMPT)
             return
+        # No sync: each command leaves the drive clean when it ends (the host
+        # checks its clean bit), so a card can be taken out at the prompt.
         for command in ("cp %s:/BIG.BIN %s:/COPY.BIN", "mkdir %s:/NEWDIR",
-                        "cp %s:/README.TXT %s:/NEWDIR/NOTE.TXT", "sync"):
+                        "cp %s:/README.TXT %s:/NEWDIR/NOTE.TXT"):
             q.send((command % ((device[0],) * command.count("%s"))) + "\r")
-            if command != "sync":
-                q.expect(rb"\] exited with 0", timeout)
+            q.expect(rb"\] exited with 0", timeout)
             q.expect(PROMPT, timeout)
         check_sums({"COPY.BIN": "BIG.BIN", "NEWDIR/NOTE.TXT": "README.TXT"})
     yield ("%s: writes, verified on the host afterwards" % what if writable else
@@ -3355,6 +3356,8 @@ def main():
                         help="the kernel was built --ramdisk with this many MB: check it, and write to it "
                              "when it is the root")
     parser.add_argument("--usb-stick", help="raspi3b: USB drive image (tests/create-sd-card-image.py --label USBSTICK)")
+    parser.add_argument("--expect-unclean", metavar="LABEL",
+                        help="the volume labelled LABEL mounts without its clean bit, and is reported")
     parser.add_argument("--usb-stick-writable", action="store_true",
                         help="attach the USB drive writable; the kernel must be built --storage-writable")
     parser.add_argument("--kernel")
@@ -3528,9 +3531,19 @@ def main():
             q.expect(rb"kernel: failed to load /bin/init")
             print("ok   - configured invalid disk fails without ramdisk fallback")
             return
+        # A volume mounted without its clean bit is reported (before the
+        # display comes up), and only that one.
+        m = q.expect(rb"^(?:fat32: df\d+: \(([^)]*)\) was not closed cleanly: check it on a computer"
+                     rb"|video: display)")
+        unclean = m.group(1).decode() if m.group(1) is not None else None
+        if (unclean and unclean.lower()) != (args.expect_unclean and args.expect_unclean.lower()):
+            raise Failure("unclean volume reported: %s, want %s" % (unclean, args.expect_unclean))
+        if unclean is not None:
+            print("ok   - the unclean %s volume is reported at boot" % unclean)
+            q.expect(rb"^video: display")
         # QEMU's display is the default size (the firmware's on a Pi), and
         # it has no EDID to give.
-        q.expect(rb"^video: display 1024x768 \(the default\)")
+        q.expect(rb" 1024x768 \(the default\)")
         q.expect(rb"^video: no EDID from the monitor")
         print("ok   - display: 1024x768 under QEMU, no EDID")
         if args.keyboard and args.machine == "virt":

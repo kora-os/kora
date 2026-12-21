@@ -546,7 +546,7 @@ categories:
         prs: [67]
       - id: storage-writes
         name: Writes to SD cards and USB drives
-        status: planned
+        status: in_progress
         description: SD cards and USB drives writable by default on a Pi; today it takes a kernel built for it.
         platforms: [rpi3, rpi4]
         milestone: 13

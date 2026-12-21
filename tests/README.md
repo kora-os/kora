@@ -224,9 +224,12 @@ USB keyboard. Each drive's steps find its volume, checksum an odd-sized file
 with `sumprobe` from core 0 (where USB interrupts arrive) and from the last
 core, run a program from it, and check that `mkdir` is refused. With
 `--sd-writable` / `--usb-stick-writable` and a `--storage-writable` kernel they
-copy files, make a directory and sync instead; `tests/run-qemu-storage-write.py
---media sd|usb|both` wraps that and checks each drive on the host afterwards
-with `fsck.fat`, mtools readback and identical FAT copies.
+copy files and make a directory instead, with no sync (each command leaves the
+drive clean); `tests/run-qemu-storage-write.py --media sd|usb|both` wraps that
+and checks each drive on the host afterwards with `fsck.fat`, mtools readback,
+identical FAT copies and the clean bit. A drive made with `--unclean` (its
+clean bit cleared, as if taken out mid-write) is reported at boot:
+`--expect-unclean LABEL` checks that line, and that no other volume has it.
 
 An external disk may contain a bare FAT32 volume or primary MBR FAT32
 partitions. The first supported partition supplies the boot root. To exercise

@@ -79,8 +79,10 @@ Not every volume can be written yet:
   machine stops. QEMU's Pi machines (`./run.sh --target qemu_raspi3b`) run
   on one.
 
-A file is safe on the disk after `sync` (or `os.sync()` in Python). `SAVE`
-syncs by itself.
+A file is on the disk as soon as the program that wrote it closes it (or
+ends), and a new directory, a removal or a rename as soon as the command
+returns: then a card can be taken out. `sync` (or `os.sync()` in Python) is
+for a file a program still has open.
 
 ## Next
 
