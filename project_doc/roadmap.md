@@ -299,7 +299,8 @@ against scratch images. Never against a card that holds firmware until proven.
    Circle's: Circle code stays on core 0, while ours runs in any task under the
    BKL, and its SDHCI core carries over to EMMC2. GPIO 48-53 move from SDHOST
    to the Arasan controller; SDSC and SDHC/SDXC cards, 4-bit bus at 25 MHz,
-   multi-block reads and writes. Writes only with `--storage-writable`. QEMU raspi3b
+   multi-block reads and writes. Writes only with `--storage-writable` (the default
+   since 13.3, `--storage-read-only` to turn them off). QEMU raspi3b
    tests read a standard and a high-capacity scratch card and write one,
    checked with fsck and mtools on the host.
 2. **SD on Pi 4** (done): the same driver on EMMC2 (`PBASE + 0x340000`,
@@ -376,16 +377,18 @@ Three limits that everything after this would run into.
    manager draws into the buffer not shown and flips, so programs' screens no
    longer tear, and libscreen passes the frame signal on (done); (c) waiting
    for a frame in KoraCLI: `frame()` in Python, `WAIT` in both BASICs (done).
-3. **Writable cards**: SD cards and USB drives are read-only unless the kernel
-   is built with `--storage-writable`. What is left to prove on real cards
-   before writes are the default, so that programs, pictures and compiler
-   output can be saved on a Pi. Two steps: (a) what is written reaches the
+3. **Writable cards** (done): SD cards and USB drives were read-only unless
+   the kernel was built with `--storage-writable`. Writes are now the
+   default, so that programs, pictures and compiler output can be saved on
+   a Pi. Two steps: (a) what is written reaches the
    card when it happens: a file written to is synced when it is closed (or
    its program ends), and a new directory, a removal or a rename before the
    call returns, so a card taken out at the prompt is whole and clean; a
    card found unclean at boot is reported and keeps its mark for a computer's
-   check (done); (b) writes on by default, `--storage-read-only` to keep a
-   card safe, tried on both Pis with SD cards and USB drives.
+   check (done); (b) writes on by default, `--storage-read-only` (in the
+   kernel's and kora's builds) to keep a card safe, tried on both Pis with
+   SD cards and USB drives (done). A checker that repairs a card on KoraOS
+   itself is userland #5.
 
 Hardware fixes that fit between steps, from the kernel's issues: key repeat
 (#37), keyboards behind a hub on the Pi 3 (#36), USB drive speed on the Pi 3

@@ -68,13 +68,14 @@ f.close()
 
 ## Where you can save
 
-Not every volume can be written yet:
-
+- **On a Pi**, the SD card and USB drives can be written. The card also
+  holds the Pi's boot files at its top (`config.txt`, `kernel8-*.img`,
+  `start*.elf`, `fixup*.dat`, `bootcode.bin` and the `.dtb` files): leave
+  those alone, or the Pi will not start.
+  A kernel built with `./build.sh --storage-read-only` never writes to a
+  card or a drive, and `SAVE` says `?WRITE ERROR` there.
 - **In QEMU**, `./run.sh --writable` gives KoraOS a copy of its disk to
   write on, kept between runs. Plain `./run.sh` is read-only.
-- **On a Pi**, the SD card and USB drives are read-only for now: writing to
-  them is still being tested, and a kernel has to be built for it. `SAVE`
-  says `?WRITE ERROR` there.
 - **A ramdisk** can be written, but it lives in memory and is gone when the
   machine stops. QEMU's Pi machines (`./run.sh --target qemu_raspi3b`) run
   on one.
@@ -83,6 +84,13 @@ A file is on the disk as soon as the program that wrote it closes it (or
 ends), and a new directory, a removal or a rename as soon as the command
 returns: then a card can be taken out. `sync` (or `os.sync()` in Python) is
 for a file a program still has open.
+
+A card or drive taken out (or the power switched off) while something was
+being written is reported when KoraOS starts:
+`fat32: df1: (koraos) was not closed cleanly: check it on a computer`. It can
+still be used, but check it on a computer when you can: Windows offers to
+scan and fix it, macOS's Disk Utility has First Aid, and Linux has
+`fsck.fat`.
 
 ## Next
 

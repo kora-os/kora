@@ -1,16 +1,15 @@
 #!/usr/bin/env python3
-"""QEMU SD card and USB drive writes: a --storage-writable kernel on disposable drives, checked on the host.
+"""QEMU SD card and USB drive writes: a kernel on disposable drives, checked on the host.
 
 Builds scratch drive images (the kernel's tests/create-sd-card-image.py), runs the smoke
 test with them attached writable (the write steps copy files and make a
 directory, with no sync), then checks each drive's FAT32 partition on the
 host: fsck.fat, exact contents through mtools, identical FAT copies and the
-clean bit (each command leaves the drive clean when it ends). The kernel
-must come from a build with --storage-writable, e.g.
+clean bit (each command leaves the drive clean when it ends). Any kernel
+not built --storage-read-only writes, e.g.
 
   ./build.sh --userfs-only
-  kernel/build.sh --target qemu_raspi3b --storage-writable --build-dir build/storage-writable \\
-      --userfs-dir build/userfs
+  kernel/build.sh --target qemu_raspi3b --build-dir build/kernel --userfs-dir build/userfs
 
 --media picks the drives: an SD card (raspi3b, or raspi4b where it goes on the
 Pi 4's EMMC2), a USB drive (raspi3b only: QEMU's raspi4b has no PCIe for the
@@ -77,8 +76,9 @@ def verify(image, output, what):
 def main():
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("--userfs-dir", default=str(ROOT / "build/userfs"))
-    parser.add_argument("--build-dir", default=str(ROOT / "build/storage-writable"),
-                        help="build root of the --storage-writable kernel")
+    parser.add_argument("--build-dir",
+                        help="the kernel's build root (default: build/kernel, else build/storage-writable, "
+                             "where writes once needed a kernel of their own)")
     parser.add_argument("--size-mib", type=int, choices=sd_card.CARD_MIB, default=4096,
                         help="SD card size (the USB drive is 64 MiB)")
     parser.add_argument("--target", choices=("qemu_raspi3b", "qemu_raspi4b"), default="qemu_raspi3b")
@@ -88,6 +88,9 @@ def main():
     args = parser.parse_args()
     if args.media != "sd" and args.target != "qemu_raspi3b":
         parser.error("USB drives need qemu_raspi3b (QEMU's raspi4b has no PCIe)")
+    if args.build_dir is None:
+        args.build_dir = next((str(root) for root in (ROOT / "build/kernel", ROOT / "build/storage-writable")
+                               if (root / "debug" / args.target).is_dir()), str(ROOT / "build/kernel"))
     output = Path(args.out or Path(args.build_dir) / "debug" / args.target / "qemu-storage-write").resolve()
     output.mkdir(parents=True, exist_ok=True)
     shared = Path(args.userfs_dir).resolve() / "koraos.img"

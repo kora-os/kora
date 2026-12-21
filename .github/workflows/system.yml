@@ -272,22 +272,22 @@ jobs:
           sudo rm -f /etc/apt/sources.list.d/microsoft-prod.*
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends clang lld llvm cmake mtools dosfstools qemu-system-arm
-      - name: Build raspi3b without a ramdisk (it boots from the drive)
+      - name: Build raspi3b read-only, without a ramdisk (it boots from the drive)
         if: ${{ !endsWith(matrix.profile, 'writable') }}
-        run: kernel/build.sh --target qemu_raspi3b --build-dir build/kernel --userfs-dir build/userfs
+        run: kernel/build.sh --target qemu_raspi3b --storage-read-only --build-dir build/kernel --userfs-dir build/userfs
       - name: Read a scratch card
         if: startsWith(matrix.profile, 'sd') && !endsWith(matrix.profile, 'writable')
         run: |
           kernel/tests/create-sd-card-image.py build/userfs/koraos.img --output build/sd-card.img --size-mib ${{ matrix.size }}
-          tests/run-qemu-smoke.py --target qemu_raspi3b --sd build/sd-card.img --out build/kernel/debug/qemu_raspi3b/qemu-${{ matrix.profile }}
+          tests/run-qemu-smoke.py --target qemu_raspi3b --storage-read-only --sd build/sd-card.img --out build/kernel/debug/qemu_raspi3b/qemu-${{ matrix.profile }}
       - name: Read a scratch USB drive from every core, beside a USB keyboard
         if: matrix.profile == 'usb-read-only'
         run: |
           kernel/tests/create-sd-card-image.py build/userfs/koraos.img --output build/usb-stick.img --label USBSTICK --unclean
-          tests/run-qemu-smoke.py --target qemu_raspi3b --stress 3 --usb-stick build/usb-stick.img --expect-unclean USBSTICK --out build/kernel/debug/qemu_raspi3b/qemu-${{ matrix.profile }}
-      - name: Build raspi3b with storage writes enabled
+          tests/run-qemu-smoke.py --target qemu_raspi3b --storage-read-only --stress 3 --usb-stick build/usb-stick.img --expect-unclean USBSTICK --out build/kernel/debug/qemu_raspi3b/qemu-${{ matrix.profile }}
+      - name: Build raspi3b as it ships, writing to its drives, without a ramdisk
         if: endsWith(matrix.profile, 'writable')
-        run: kernel/build.sh --target qemu_raspi3b --storage-writable --build-dir build/storage-writable --userfs-dir build/userfs
+        run: kernel/build.sh --target qemu_raspi3b --build-dir build/kernel --userfs-dir build/userfs
       - name: Write a scratch card and verify it on the host
         if: matrix.profile == 'sdhc-writable'
         run: tests/run-qemu-storage-write.py --size-mib ${{ matrix.size }} --out build/kernel/debug/qemu_raspi3b/qemu-${{ matrix.profile }}
@@ -334,9 +334,9 @@ jobs:
       - name: Build raspi4b with a 1G ramdisk (above the first gigabyte)
         if: matrix.profile == 'smoke-stress'
         run: kernel/build.sh --target qemu_raspi4b --ramdisk 1G --build-dir build/kernel --userfs-dir build/userfs
-      - name: Build raspi4b without a ramdisk (it boots from the card)
+      - name: Build raspi4b read-only, without a ramdisk (it boots from the card)
         if: matrix.profile == 'sdhc-read-only'
-        run: kernel/build.sh --target qemu_raspi4b --build-dir build/kernel --userfs-dir build/userfs
+        run: kernel/build.sh --target qemu_raspi4b --storage-read-only --build-dir build/kernel --userfs-dir build/userfs
       - name: Smoke test with repeated thread, kill and demo steps, writing to the ramdisk
         if: matrix.profile == 'smoke-stress'
         run: tests/run-qemu-smoke.py --target qemu_raspi4b --ramdisk 1024 --stress 3 --out build/kernel/debug/qemu_raspi4b/qemu-${{ matrix.profile }}
@@ -344,10 +344,10 @@ jobs:
         if: matrix.profile == 'sdhc-read-only'
         run: |
           kernel/tests/create-sd-card-image.py build/userfs/koraos.img --output build/sd-card.img --size-mib 4096
-          tests/run-qemu-smoke.py --target qemu_raspi4b --sd build/sd-card.img --out build/kernel/debug/qemu_raspi4b/qemu-${{ matrix.profile }}
-      - name: Build raspi4b with storage writes enabled
+          tests/run-qemu-smoke.py --target qemu_raspi4b --storage-read-only --sd build/sd-card.img --out build/kernel/debug/qemu_raspi4b/qemu-${{ matrix.profile }}
+      - name: Build raspi4b as it ships, writing to its card, without a ramdisk
         if: matrix.profile == 'sdhc-writable'
-        run: kernel/build.sh --target qemu_raspi4b --storage-writable --build-dir build/storage-writable --userfs-dir build/userfs
+        run: kernel/build.sh --target qemu_raspi4b --build-dir build/kernel --userfs-dir build/userfs
       - name: Write a scratch card on EMMC2 and verify it on the host
         if: matrix.profile == 'sdhc-writable'
         run: tests/run-qemu-storage-write.py --target qemu_raspi4b --size-mib 4096 --out build/kernel/debug/qemu_raspi4b/qemu-${{ matrix.profile }}
