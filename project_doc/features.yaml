@@ -635,9 +635,10 @@ categories:
         milestone: 14
       - id: graphics-modes
         name: Home computer graphics modes
-        status: planned
-        description: Screens with the sizes and colours of CGA, EGA, VGA, the Amiga and 8-bit machines; changing a palette colour changes what is already on the screen.
+        status: in_progress
+        description: Screens with the sizes and colours of CGA, EGA, VGA, the Amiga and 8-bit machines; changing a palette colour changes what is already on the screen (indexed screens, gfxdemo palette).
         milestone: 14
+        prs: [182]
       - id: gpu
         name: GPU acceleration
         status: planned
