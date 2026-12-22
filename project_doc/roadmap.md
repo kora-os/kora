@@ -414,21 +414,50 @@ canvas, both BASICs and the emulators. It renders on the CPU first; the GPU
   playfields as layers): no GPU draws into planes.
 - **The triangle API is designed now**, against what both GPUs can do, so
   milestone 16 changes no program.
+- **The library is `libgfx`**, in the kernel's SDK beside `libscreen`, plain
+  C with no system calls but where it hands a picture to a screen, so most of
+  it is checked by the host tests (each drawing against a known checksum).
+- **Pixels keep their shape** (agreed 2026-12-22): a mode's 320x200 shows as
+  4:3, as on the monitors of its time, though its pixels then come out a
+  little uneven on a display they do not divide; a screen may ask for square
+  pixels instead, sharp at a whole factor.
+- **PNG is decoded by our own code** (agreed 2026-12-22), checked against the
+  host's zlib in the tests: no vendored decoder.
 
-**PRs (outline)**
+**Steps** (detailed 2026-12-22; each a PR in each repository it touches, kora
+last)
 
-1. **Indexed screens and modes**: indexed screens in `libscreen` and the screen
-   manager, and a table of modes after the home computers' and PCs' (CGA, EGA,
-   VGA, Amiga, the 8-bit machines): a size, a number of colours, a palette and
-   a pixel shape, for example 320x200 in 256 colours or 160x200 in 8.
-2. **Drawing**: surfaces, clipping, blits with transparency and scaling, lines
-   and filled shapes, text in the console library's fonts, image loading.
-3. **Sprites and layers**: sprites with collisions, tile maps, scrolling,
-   several layers with their priorities, bitplane conversion and effects.
-4. **3D on the CPU**: transforms, textured triangles and a depth buffer.
-5. **Its users**: KoraCLI's canvas on the library, a Python module for sprites
-   and layers, the BASICs' words where their dialects have them, and a demo
-   game in C.
+1. **Indexed screens and modes** (the screen manager changes: tried on both
+   Pis before they merge).
+   - (a) Indexed screens: a byte a pixel and a palette of 256 colours, both
+     the program's, which the manager looks each pixel up in as it copies it;
+     `screen_palette` changes colours and shows them at once, so colour
+     cycling and fades cost the program nothing (`screen_open_indexed`,
+     `gfxdemo palette`). (In progress.)
+   - (b) A table of modes: CGA, EGA, VGA, the Amiga's low and high
+     resolutions, the C64, the ZX Spectrum and the BBC Micro's modes 0 to 2,
+     each a size, a number of colours, its palette and its pixels' shape;
+     `screen_open_mode`, and the manager scaling by the pixels' shape.
+2. **Drawing** (host tests and QEMU: merged on green).
+   - (a) Surfaces of 8 or 32 bits, the program's or a screen's; clipping;
+     lines, rectangles, circles and ellipses, filled polygons, flood fill
+     (from `palette.c`); blits with a transparent colour and scaling; BBC
+     BASIC's OR, AND and EOR.
+   - (b) Text in the console's PSF2 fonts; BMP, PCX, IFF ILBM and PNG
+     pictures.
+3. **Sprites and layers**: (a) sprites with animation frames and collisions
+   to the pixel; (b) tile maps, and layers that scroll and lie in front of
+   or behind each other (the Amiga's dual playfields are two); (c) bitplanes
+   converted, and their effects.
+4. **3D on the CPU**: (a) a frame's triangles recorded in a list and drawn at
+   its end, as both Pi GPUs need a whole frame before they draw, so
+   milestone 16 changes no program; transforms, clipping, flat and smooth
+   shading and a depth buffer, into 32-bit surfaces; (b) textures
+   (perspective-correct, bilinear, transparent) and a 3D demo.
+5. **Its users**: (a) KoraCLI's canvas drawn by the library instead of
+   MicroPython's `framebuf`, a Python module for sprites and layers, the
+   BASICs' words where their dialects have them; (b) the ZX Spectrum and C64
+   emulators on indexed screens, and a demo game in C.
 
 ## Milestone 15 – C compiler
 
