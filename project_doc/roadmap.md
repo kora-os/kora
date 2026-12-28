@@ -433,7 +433,7 @@ last)
      the program's, which the manager looks each pixel up in as it copies it;
      `screen_palette` changes colours and shows them at once, so colour
      cycling and fades cost the program nothing (`screen_open_indexed`,
-     `gfxdemo palette`). (In progress.)
+     `gfxdemo palette`) (done).
    - (b) A table of modes: CGA, EGA, VGA, the Amiga's low and high
      resolutions, the C64, the ZX Spectrum and the BBC Micro's modes 0 to 2,
      each a size, a number of colours, its palette and its pixels' shape;
