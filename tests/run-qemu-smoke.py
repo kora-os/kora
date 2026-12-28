@@ -1743,6 +1743,38 @@ def run(q, graphics=True, keyboard=None, repeat=0, multi_volume=False, write_tes
         q.expect(PROMPT)
     yield "gfxdemo bars: a picture a frame, only whole ones on the display", gfxdemo_bars
 
+    def gfxdemo_palette():
+        # An indexed screen, 320x200, drawn once: its palette turns at every
+        # frame, so the colours move with the program drawing nothing more.
+        q.send("gfxdemo palette\r")
+        q.expect(rb"gfxdemo: palette on screen \d+, Escape closes it")
+        seen = set()
+        for i in range(6):
+            time.sleep(0.15)
+            q.monitor("stop")
+            try:
+                shot = q.screendump("gfxdemo-palette")
+            finally:
+                q.monitor("cont")
+            width, height, _ = shot
+            centre = pixel(shot, width // 2, height // 2)
+            if max(centre) < 247 or min(centre) > 8:
+                raise Failure("the palette's centre is %s, not a colour of the wheel" % (centre,))
+            for corner in ((0, 0), (width - 1, height - 1)):
+                if pixel(shot, *corner) != (0, 0, 0):
+                    raise Failure("corner %s is %s, not black" % (corner, pixel(shot, *corner)))
+            seen.add(centre)
+        if len(seen) < 2:
+            raise Failure("the palette does not turn: the centre stays %s" % (seen.pop(),))
+        q.key("esc")
+        m = q.expect(rb"^gfxdemo: 1 picture, (\d+) palettes in (\d+) frames\r?$", timeout=30)
+        if not 2 <= int(m.group(1)) <= int(m.group(2)) + 2:
+            raise Failure("gfxdemo sent %s palettes in %s frames"
+                          % (m.group(1).decode(), m.group(2).decode()))
+        q.expect(rb"\] exited with 0")
+        q.expect(PROMPT)
+    yield "gfxdemo palette: an indexed screen, its colours turned without drawing", gfxdemo_palette
+
     def console_output_rate():
         # The console shows its text a frame at a time, but takes a program's
         # writes meanwhile: 900 lines, a write or more each, would take 15
