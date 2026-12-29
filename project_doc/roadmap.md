@@ -436,8 +436,12 @@ last)
      `gfxdemo palette`) (done).
    - (b) A table of modes: CGA, EGA, VGA, the Amiga's low and high
      resolutions, the C64, the ZX Spectrum and the BBC Micro's modes 0 to 2,
-     each a size, a number of colours, its palette and its pixels' shape;
-     `screen_open_mode`, and the manager scaling by the pixels' shape.
+     each a size, a number of colours, its palette and its pixels' shape
+     (`screen_open_mode`, `libscreen/modes.h`); the manager scales by the
+     pixels' shape, which any screen can set (`screen_pixel_shape`), in whole
+     blocks of the display's pixels where some are within a sixteenth of it.
+     The PCs' modes are 4:3; the other machines', nearly square on a PAL
+     television, are square, half or twice as wide (`gfxdemo modes`) (done).
 2. **Drawing** (host tests and QEMU: merged on green).
    - (a) Surfaces of 8 or 32 bits, the program's or a screen's; clipping;
      lines, rectangles, circles and ellipses, filled polygons, flood fill

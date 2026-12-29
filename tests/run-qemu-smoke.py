@@ -1775,6 +1775,81 @@ def run(q, graphics=True, keyboard=None, repeat=0, multi_volume=False, write_tes
         q.expect(PROMPT)
     yield "gfxdemo palette: an indexed screen, its colours turned without drawing", gfxdemo_palette
 
+    def gfxdemo_modes():
+        # The home computers' and PCs' modes, a screen each, all with a frame
+        # at their edges and a circle in their upper two thirds: it is as wide
+        # as it is tall on the display when the pixels have the mode's shape.
+        def bounds(shot):
+            """Where the picture is: left, top, right, bottom (past its end)."""
+            width, height, rgb = shot
+            rows = [rgb[y * width * 3:(y + 1) * width * 3] for y in range(height)]
+            lit = [y for y, row in enumerate(rows) if any(row)]
+            if not lit:
+                raise Failure("a mode's screen is black")
+            row = rows[lit[0]]  # the frame: lit from edge to edge
+            left = len(row) - len(row.lstrip(b"\0"))
+            return left // 3, lit[0], (len(row.rstrip(b"\0")) + 2) // 3, lit[-1] + 1
+
+        def circle(shot, box):
+            """The circle's width and height, from the frame inwards along the
+            row and the column through its middle."""
+            left, top, right, bottom = box
+            x, y = (left + right) // 2, top + (bottom - top) // 3
+            frame, inside = pixel(shot, left, top), pixel(shot, x, y)
+
+            def edge(at, step, stop):
+                started = False  # past the frame, into the background
+                while at != stop:
+                    colour = pixel(shot, *((at, y) if step[0] else (x, at)))
+                    if colour == inside:
+                        started = True
+                    elif started and colour == frame:
+                        return at
+                    at += step[0] or step[1]
+                raise Failure("no circle in the mode's picture")
+            return (edge(right - 1, (-1, 0), x) - edge(left, (1, 0), x),
+                    2 * (y - edge(top, (0, 1), y)))
+
+        q.send("gfxdemo modes\r")
+        names = []
+        while True:
+            m = q.expect(rb"^gfxdemo: (\S+) on screen \d+: [^\r\n]*, (\d+)x(\d+) in (\d+) "
+                         rb"colours, pixels (\d+):(\d+)\r?$")
+            name = m.group(1).decode()
+            columns, lines, _, wide, tall = (int(v) for v in m.groups()[1:])
+            if name in names:
+                break  # round to the first again
+            names.append(name)
+            time.sleep(0.2)
+            shot = q.screendump("gfxdemo-mode-" + name)
+            box = bounds(shot)
+            width, height = box[2] - box[0], box[3] - box[1]
+            want = columns * wide / (lines * tall)
+            if abs(width / height / want - 1) > 0.07:
+                raise Failure("%s shows %dx%d, not %.3f wide to tall" % (name, width, height, want))
+            if 3 * width < 2 * shot[0] and 3 * height < 2 * shot[1]:
+                raise Failure("%s shows %dx%d, small on %dx%d"
+                              % (name, width, height, shot[0], shot[1]))
+            across, down = circle(shot, box)
+            if abs(across / down - 1) > 0.1:
+                raise Failure("%s's circle is %dx%d" % (name, across, down))
+            if name == "vga":  # and square on request, 320x200 a whole factor
+                q.key("s")
+                q.expect(rb"^gfxdemo: vga with square pixels\r?$")
+                time.sleep(0.2)
+                shot = q.screendump("gfxdemo-mode-vga-square")
+                box = bounds(shot)
+                width, height = box[2] - box[0], box[3] - box[1]
+                if width % 320 or height % 200 or width // 320 != height // 200:
+                    raise Failure("vga with square pixels shows %dx%d" % (width, height))
+            q.key("spc")
+        if len(names) != 15:
+            raise Failure("%d modes: %s" % (len(names), " ".join(names)))
+        q.key("esc")
+        q.expect(rb"\] exited with 0")
+        q.expect(PROMPT)
+    yield "gfxdemo modes: every mode in its pixels' shape, or square", gfxdemo_modes
+
     def console_output_rate():
         # The console shows its text a frame at a time, but takes a program's
         # writes meanwhile: 900 lines, a write or more each, would take 15
